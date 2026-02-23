@@ -26,8 +26,11 @@ from PIL import Image
 from flask import (Flask, Response, jsonify, render_template, request,
                    send_from_directory, stream_with_context)
 
+from doris import Doris
+
 app = Flask(__name__)
 START_TIME = time.time()
+doris = Doris(boss_name="Mr. Knight")
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -95,6 +98,12 @@ def index():
 def fractals():
     """GPU-accelerated fractal explorer using WebGL 2 shaders."""
     return render_template("fractals.html")
+
+
+@app.route("/intercom")
+def intercom():
+    """Doris — AI Secretary intercom dashboard."""
+    return render_template("intercom.html")
 
 
 @app.route("/api/stats")
@@ -234,6 +243,51 @@ def benchmark():
 
 
 # ---------------------------------------------------------------------------
+# Doris / Intercom API
+# ---------------------------------------------------------------------------
+
+@app.route("/api/intercom/command", methods=["POST"])
+def intercom_command():
+    """Process a voice/text command from the boss."""
+    text = request.json.get("text", "")
+    if not text.strip():
+        return jsonify({"speech": "I didn't hear anything, sir.", "action": "empty"})
+    result = doris.process_command(text)
+    return jsonify(result)
+
+
+@app.route("/api/intercom/state")
+def intercom_state():
+    """Get current Doris state for dashboard polling."""
+    return jsonify(doris.get_state())
+
+
+@app.route("/api/intercom/contacts")
+def intercom_contacts():
+    """Get contact directory."""
+    return jsonify({"contacts": doris.contacts.to_list()})
+
+
+@app.route("/api/intercom/simulate-inbound", methods=["POST"])
+def intercom_simulate_inbound():
+    """Simulate an incoming call for demo purposes."""
+    import random
+    contacts = doris.contacts.contacts
+    caller = random.choice(contacts)
+    result = doris.handle_inbound(caller.phone, caller.name)
+    return jsonify(result)
+
+
+@app.route("/api/intercom/message", methods=["POST"])
+def intercom_message():
+    """Take a message for a call."""
+    call_id = request.json.get("call_id", "")
+    message = request.json.get("message", "")
+    result = doris.take_message(call_id, message)
+    return jsonify(result)
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -246,6 +300,7 @@ if __name__ == "__main__":
 ║                  Google Tensor G4 · 16GB                     ║
 ║                                                              ║
 ║   Dashboard:  http://localhost:{port}                          ║
+║   Intercom:   http://localhost:{port}/intercom                 ║
 ║                                                              ║
 ║   This entire web application is being served from a phone.  ║
 ╚══════════════════════════════════════════════════════════════╝

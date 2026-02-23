@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doris — AI Secretary | Pocket Server</title>
+    <style>
+        :root {
+            --bg: #0a0a12;
+            --card: #12121a;
+            --card-border: #1e1e2e;
+            --accent: #6c63ff;
+            --accent-glow: rgba(108, 99, 255, 0.3);
+            --green: #00e676;
+            --green-glow: rgba(0, 230, 118, 0.3);
+            --red: #ff5252;
+            --red-glow: rgba(255, 82, 82, 0.3);
+            --amber: #ffd740;
+            --amber-glow: rgba(255, 215, 64, 0.3);
+            --text: #e0e0e0;
+            --text-dim: #888;
+            --text-bright: #fff;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 0 24px;
+            border-bottom: 1px solid var(--card-border);
+            margin-bottom: 24px;
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .doris-avatar {
+            width: 56px; height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent), #a855f7);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+        .header-title h1 {
+            font-size: 1.6em;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), #a855f7);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .header-title .subtitle { color: var(--text-dim); font-size: 0.9em; }
+        .back-link {
+            color: var(--accent);
+            text-decoration: none;
+            font-size: 0.9em;
+        }
+        .back-link:hover { text-decoration: underline; }
+
+        /* Status indicator */
+        .status-bar {
+            display: flex; gap: 16px; align-items: center;
+            flex-wrap: wrap;
+        }
+        .status-pill {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .status-available { background: rgba(0,230,118,0.15); color: var(--green); border: 1px solid rgba(0,230,118,0.3); }
+        .status-busy { background: rgba(255,215,64,0.15); color: var(--amber); border: 1px solid rgba(255,215,64,0.3); }
+        .status-dnd { background: rgba(255,82,82,0.15); color: var(--red); border: 1px solid rgba(255,82,82,0.3); }
+
+        /* Main Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent), transparent);
+            opacity: 0.5;
+        }
+        .card-title {
+            font-size: 0.85em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            margin-bottom: 16px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .card-full { grid-column: 1 / -1; }
+
+        /* Intercom */
+        .intercom-zone {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding: 20px 0;
+        }
+
+        .mic-btn {
+            width: 100px; height: 100px;
+            border-radius: 50%;
+            border: 3px solid var(--accent);
+            background: rgba(108, 99, 255, 0.1);
+            color: var(--accent);
+            font-size: 36px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex; align-items: center; justify-content: center;
+            position: relative;
+        }
+        .mic-btn:hover {
+            background: rgba(108, 99, 255, 0.2);
+            transform: scale(1.05);
+        }
+        .mic-btn.listening {
+            border-color: var(--green);
+            color: var(--green);
+            background: rgba(0, 230, 118, 0.1);
+            animation: pulse 1.5s infinite;
+        }
+        .mic-btn.listening::after {
+            content: '';
+            position: absolute;
+            width: 120px; height: 120px;
+            border-radius: 50%;
+            border: 2px solid var(--green);
+            opacity: 0;
+            animation: ripple 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 20px var(--green-glow); }
+            50% { box-shadow: 0 0 40px var(--green-glow); }
+        }
+        @keyframes ripple {
+            0% { transform: scale(1); opacity: 0.6; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+
+        .transcript-display {
+            width: 100%;
+            min-height: 48px;
+            padding: 12px 16px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            border: 1px solid var(--card-border);
+            font-size: 1.1em;
+            color: var(--text-bright);
+            text-align: center;
+            font-style: italic;
+        }
+        .transcript-display.active {
+            border-color: var(--green);
+            color: var(--green);
+        }
+
+        .doris-response {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, rgba(108,99,255,0.1), rgba(168,85,247,0.1));
+            border-radius: 12px;
+            border: 1px solid rgba(108,99,255,0.2);
+            font-size: 1em;
+            line-height: 1.5;
+        }
+        .doris-response .speaker {
+            font-weight: 700;
+            color: var(--accent);
+            font-size: 0.85em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        /* Quick Commands */
+        .quick-cmds {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        .cmd-btn {
+            padding: 8px 16px;
+            border-radius: 20px;
+            border: 1px solid var(--card-border);
+            background: transparent;
+            color: var(--text);
+            font-size: 0.85em;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .cmd-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(108,99,255,0.1);
+        }
+
+        /* Text input fallback */
+        .text-input-row {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+            margin-top: 8px;
+        }
+        .text-input-row input {
+            flex: 1;
+            padding: 10px 16px;
+            border-radius: 12px;
+            border: 1px solid var(--card-border);
+            background: rgba(0,0,0,0.3);
+            color: var(--text);
+            font-size: 1em;
+            outline: none;
+        }
+        .text-input-row input:focus { border-color: var(--accent); }
+        .text-input-row button {
+            padding: 10px 20px;
+            border-radius: 12px;
+            border: none;
+            background: var(--accent);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* Active Call Panel */
+        .call-panel {
+            display: none;
+            text-align: center;
+            padding: 16px 0;
+        }
+        .call-panel.visible { display: block; }
+
+        .call-status {
+            font-size: 1.4em;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .call-contact {
+            color: var(--text-dim);
+            font-size: 0.95em;
+            margin-bottom: 16px;
+        }
+        .call-timer {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 2.4em;
+            font-weight: 300;
+            color: var(--green);
+            margin: 12px 0;
+        }
+        .call-state {
+            display: inline-block;
+            padding: 4px 16px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 16px;
+        }
+        .call-state.dialing { background: rgba(108,99,255,0.2); color: var(--accent); }
+        .call-state.holding { background: rgba(255,215,64,0.2); color: var(--amber); }
+        .call-state.connected { background: rgba(0,230,118,0.2); color: var(--green); }
+        .call-state.ringing { background: rgba(108,99,255,0.2); color: var(--accent); animation: pulse-ring 1s infinite; }
+
+        @keyframes pulse-ring {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .call-actions {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-top: 12px;
+        }
+        .call-action-btn {
+            width: 56px; height: 56px;
+            border-radius: 50%;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .call-action-btn:hover { transform: scale(1.1); }
+        .btn-connect { background: var(--green); color: #000; }
+        .btn-hold { background: var(--amber); color: #000; }
+        .btn-hangup { background: var(--red); color: white; }
+
+        /* Event Log */
+        .event-log {
+            max-height: 400px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--card-border) transparent;
+        }
+        .log-entry {
+            display: flex;
+            gap: 12px;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.9em;
+        }
+        .log-time {
+            color: var(--text-dim);
+            font-family: 'SF Mono', monospace;
+            font-size: 0.85em;
+            white-space: nowrap;
+        }
+        .log-event { color: var(--accent); font-weight: 600; min-width: 80px; }
+        .log-detail { color: var(--text); }
+
+        /* Contact List */
+        .contact-list { max-height: 300px; overflow-y: auto; }
+        .contact-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: 10px;
+            transition: background 0.2s;
+            cursor: pointer;
+        }
+        .contact-item:hover { background: rgba(108,99,255,0.1); }
+        .contact-info .contact-name { font-weight: 600; }
+        .contact-info .contact-detail { font-size: 0.85em; color: var(--text-dim); }
+        .contact-call-btn {
+            padding: 6px 16px;
+            border-radius: 16px;
+            border: 1px solid var(--accent);
+            background: transparent;
+            color: var(--accent);
+            font-size: 0.85em;
+            cursor: pointer;
+            opacity: 0;
+            transition: all 0.2s;
+        }
+        .contact-item:hover .contact-call-btn { opacity: 1; }
+        .contact-call-btn:hover {
+            background: var(--accent);
+            color: white;
+        }
+
+        /* Messages */
+        .message-item {
+            padding: 12px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            border-left: 3px solid var(--accent);
+        }
+        .message-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+        .message-from { font-weight: 600; color: var(--text-bright); }
+        .message-time { color: var(--text-dim); font-size: 0.85em; }
+        .message-text { color: var(--text); font-size: 0.95em; line-height: 1.4; }
+
+        .empty-state {
+            text-align: center;
+            padding: 32px;
+            color: var(--text-dim);
+            font-style: italic;
+        }
+
+        /* Waveform visualizer */
+        .waveform {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            height: 40px;
+            margin: 8px 0;
+        }
+        .waveform .bar {
+            width: 4px;
+            background: var(--accent);
+            border-radius: 2px;
+            transition: height 0.1s;
+        }
+        .waveform.active .bar {
+            animation: wave 0.5s ease-in-out infinite alternate;
+        }
+        .waveform .bar:nth-child(1) { animation-delay: 0s; }
+        .waveform .bar:nth-child(2) { animation-delay: 0.1s; }
+        .waveform .bar:nth-child(3) { animation-delay: 0.2s; }
+        .waveform .bar:nth-child(4) { animation-delay: 0.3s; }
+        .waveform .bar:nth-child(5) { animation-delay: 0.15s; }
+        .waveform .bar:nth-child(6) { animation-delay: 0.25s; }
+        .waveform .bar:nth-child(7) { animation-delay: 0.05s; }
+
+        @keyframes wave {
+            from { height: 8px; }
+            to { height: 32px; }
+        }
+
+        /* TTS indicator */
+        .speaking-indicator {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            color: var(--accent);
+            font-size: 0.9em;
+        }
+        .speaking-indicator.active { display: flex; }
+        .speaking-dot {
+            width: 8px; height: 8px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: speak-pulse 0.6s infinite alternate;
+        }
+        @keyframes speak-pulse {
+            from { opacity: 0.3; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1.2); }
+        }
+
+        /* Simulate incoming call overlay */
+        .incoming-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+        .incoming-overlay.visible { display: flex; }
+        .incoming-card {
+            background: var(--card);
+            border-radius: 24px;
+            padding: 40px;
+            text-align: center;
+            max-width: 360px;
+            border: 1px solid var(--card-border);
+            animation: slide-up 0.3s ease-out;
+        }
+        @keyframes slide-up {
+            from { transform: translateY(40px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .incoming-card h2 { font-size: 1.5em; margin-bottom: 4px; }
+        .incoming-card .incoming-detail { color: var(--text-dim); margin-bottom: 24px; }
+        .incoming-actions { display: flex; justify-content: center; gap: 32px; }
+        .incoming-actions button {
+            width: 64px; height: 64px;
+            border-radius: 50%;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .incoming-actions button:hover { transform: scale(1.1); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-left">
+                <div class="doris-avatar">🎙️</div>
+                <div class="header-title">
+                    <h1>Doris</h1>
+                    <div class="subtitle">AI Secretary — Pocket Server</div>
+                </div>
+            </div>
+            <div class="status-bar">
+                <span id="statusPill" class="status-pill status-available">● AVAILABLE</span>
+                <div class="speaking-indicator" id="speakingIndicator">
+                    <span class="speaking-dot"></span>
+                    <span class="speaking-dot" style="animation-delay:0.2s"></span>
+                    <span class="speaking-dot" style="animation-delay:0.4s"></span>
+                    <span>Doris is speaking...</span>
+                </div>
+                <a href="/" class="back-link">← Dashboard</a>
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- Intercom Card -->
+            <div class="card">
+                <div class="card-title">🎤 Intercom</div>
+                <div class="intercom-zone">
+                    <button class="mic-btn" id="micBtn" onclick="toggleMic()">🎤</button>
+                    <div class="waveform" id="waveform">
+                        <div class="bar" style="height:8px"></div>
+                        <div class="bar" style="height:8px"></div>
+                        <div class="bar" style="height:8px"></div>
+                        <div class="bar" style="height:8px"></div>
+                        <div class="bar" style="height:8px"></div>
+                        <div class="bar" style="height:8px"></div>
+                        <div class="bar" style="height:8px"></div>
+                    </div>
+                    <div class="transcript-display" id="transcript">
+                        Press the mic or type a command...
+                    </div>
+                    <div class="doris-response" id="dorisResponse" style="display:none">
+                        <div class="speaker">Doris</div>
+                        <div id="dorisText"></div>
+                    </div>
+                    <div class="text-input-row">
+                        <input type="text" id="cmdInput" placeholder="Type a command... e.g. 'get me Johnson'"
+                               onkeydown="if(event.key==='Enter') sendCommand()">
+                        <button onclick="sendCommand()">Send</button>
+                    </div>
+                    <div class="quick-cmds">
+                        <button class="cmd-btn" onclick="quickCmd('status')">📊 Status</button>
+                        <button class="cmd-btn" onclick="quickCmd('messages')">📨 Messages</button>
+                        <button class="cmd-btn" onclick="quickCmd('hold all calls')">🔇 Hold All</button>
+                        <button class="cmd-btn" onclick="quickCmd('resume calls')">🔔 Resume</button>
+                        <button class="cmd-btn" onclick="quickCmd('hang up')">📵 Hang Up</button>
+                        <button class="cmd-btn" onclick="simulateInbound()">📞 Sim Inbound</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Call Panel -->
+            <div class="card">
+                <div class="card-title">📞 Active Call</div>
+                <div class="call-panel visible" id="callPanel">
+                    <div id="noCall" style="text-align:center; padding:32px; color:var(--text-dim);">
+                        No active calls.<br>
+                        <span style="font-size:0.85em">Say "get me Johnson" or tap a contact to dial.</span>
+                    </div>
+                    <div id="activeCallInfo" style="display:none">
+                        <div class="call-status" id="callName">—</div>
+                        <div class="call-contact" id="callDetail">—</div>
+                        <div id="callStateBadge" class="call-state dialing">DIALING</div>
+                        <div class="call-timer" id="callTimer">0:00</div>
+                        <div class="call-actions">
+                            <button class="call-action-btn btn-connect" onclick="quickCmd('put them through')" title="Connect">📞</button>
+                            <button class="call-action-btn btn-hold" onclick="quickCmd('hold')" title="Hold">⏸️</button>
+                            <button class="call-action-btn btn-hangup" onclick="quickCmd('hang up')" title="Hang Up">📵</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contacts -->
+            <div class="card">
+                <div class="card-title">👥 Directory</div>
+                <div class="contact-list" id="contactList">
+                    <div class="empty-state">Loading contacts...</div>
+                </div>
+            </div>
+
+            <!-- Messages -->
+            <div class="card">
+                <div class="card-title">📨 Messages</div>
+                <div id="messageList">
+                    <div class="empty-state">No messages yet.</div>
+                </div>
+            </div>
+
+            <!-- Event Log -->
+            <div class="card card-full">
+                <div class="card-title">📋 Doris Activity Log</div>
+                <div class="event-log" id="eventLog">
+                    <div class="empty-state">Waiting for activity...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Incoming Call Overlay -->
+    <div class="incoming-overlay" id="incomingOverlay">
+        <div class="incoming-card">
+            <div style="font-size: 48px; margin-bottom: 16px;">📞</div>
+            <h2 id="incomingName">Unknown Caller</h2>
+            <div class="incoming-detail" id="incomingDetail">Incoming call</div>
+            <div class="incoming-actions">
+                <button style="background:var(--red); color:white;" onclick="rejectInbound()">✕</button>
+                <button style="background:var(--green); color:#000;" onclick="acceptInbound()">✓</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // =====================================================================
+    // Doris Intercom — Client
+    // =====================================================================
+
+    let listening = false;
+    let recognition = null;
+    let callTimerInterval = null;
+    let callStartTime = null;
+    let currentState = {};
+    let speechSynth = window.speechSynthesis;
+    let dorisVoice = null;
+
+    // --- Init ---
+    window.addEventListener('load', () => {
+        initSpeechRecognition();
+        initTTS();
+        loadState();
+        setInterval(loadState, 3000);
+    });
+
+    // --- Speech Recognition (Web Speech API) ---
+    function initSpeechRecognition() {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+            console.log('Web Speech API not available, text input only');
+            return;
+        }
+        recognition = new SR();
+        recognition.continuous = false;
+        recognition.interimResults = true;
+        recognition.lang = 'en-US';
+
+        recognition.onstart = () => {
+            listening = true;
+            document.getElementById('micBtn').classList.add('listening');
+            document.getElementById('waveform').classList.add('active');
+            document.getElementById('transcript').classList.add('active');
+            document.getElementById('transcript').textContent = 'Listening...';
+        };
+
+        recognition.onresult = (event) => {
+            let interim = '';
+            let final = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                if (event.results[i].isFinal) {
+                    final += event.results[i][0].transcript;
+                } else {
+                    interim += event.results[i][0].transcript;
+                }
+            }
+            document.getElementById('transcript').textContent = final || interim || '...';
+            if (final) {
+                processVoiceCommand(final.trim());
+            }
+        };
+
+        recognition.onerror = (event) => {
+            console.log('Speech error:', event.error);
+            stopMic();
+            if (event.error === 'not-allowed') {
+                document.getElementById('transcript').textContent = 'Microphone access denied. Use text input.';
+            }
+        };
+
+        recognition.onend = () => {
+            stopMic();
+        };
+    }
+
+    function toggleMic() {
+        if (listening) {
+            recognition?.stop();
+        } else if (recognition) {
+            recognition.start();
+        } else {
+            document.getElementById('transcript').textContent = 'Speech not available — use text input below.';
+        }
+    }
+
+    function stopMic() {
+        listening = false;
+        document.getElementById('micBtn').classList.remove('listening');
+        document.getElementById('waveform').classList.remove('active');
+        document.getElementById('transcript').classList.remove('active');
+    }
+
+    // --- TTS ---
+    function initTTS() {
+        // Pick a good female voice for Doris
+        function pickVoice() {
+            const voices = speechSynth.getVoices();
+            // Prefer: Google UK English Female, Samantha, Fiona, Kate, any female EN
+            const prefs = ['google uk english female', 'samantha', 'fiona', 'kate',
+                           'google us english', 'microsoft zira', 'victoria'];
+            for (const pref of prefs) {
+                const v = voices.find(v => v.name.toLowerCase().includes(pref));
+                if (v) { dorisVoice = v; return; }
+            }
+            // Fall back to any English voice
+            dorisVoice = voices.find(v => v.lang.startsWith('en')) || voices[0];
+        }
+        if (speechSynth.getVoices().length) pickVoice();
+        speechSynth.onvoiceschanged = pickVoice;
+    }
+
+    function dorisSpeak(text) {
+        if (!speechSynth || !text) return;
+        speechSynth.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.voice = dorisVoice;
+        utter.rate = 0.95;
+        utter.pitch = 1.1;
+        utter.volume = 1.0;
+        utter.onstart = () => {
+            document.getElementById('speakingIndicator').classList.add('active');
+        };
+        utter.onend = () => {
+            document.getElementById('speakingIndicator').classList.remove('active');
+        };
+        speechSynth.speak(utter);
+    }
+
+    // --- Commands ---
+    function processVoiceCommand(text) {
+        document.getElementById('transcript').textContent = `"${text}"`;
+        sendToDoris(text);
+    }
+
+    function sendCommand() {
+        const input = document.getElementById('cmdInput');
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+        document.getElementById('transcript').textContent = `"${text}"`;
+        sendToDoris(text);
+    }
+
+    function quickCmd(cmd) {
+        document.getElementById('transcript').textContent = `"${cmd}"`;
+        sendToDoris(cmd);
+    }
+
+    async function sendToDoris(text) {
+        try {
+            const resp = await fetch('/api/intercom/command', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({text: text})
+            });
+            const data = await resp.json();
+            showDorisResponse(data.speech);
+            dorisSpeak(data.speech);
+            loadState(); // refresh UI
+        } catch (err) {
+            showDorisResponse('Connection error. Server may be restarting.');
+        }
+    }
+
+    function showDorisResponse(text) {
+        const el = document.getElementById('dorisResponse');
+        document.getElementById('dorisText').textContent = text;
+        el.style.display = 'block';
+    }
+
+    // --- Simulate Inbound Call ---
+    async function simulateInbound() {
+        try {
+            const resp = await fetch('/api/intercom/simulate-inbound', {method: 'POST'});
+            const data = await resp.json();
+            // Show incoming call overlay
+            document.getElementById('incomingName').textContent = data.data?.call?.contact?.name || 'Unknown';
+            const co = data.data?.call?.contact?.company || '';
+            document.getElementById('incomingDetail').textContent = co ? `${co} — Incoming Call` : 'Incoming Call';
+            document.getElementById('incomingOverlay').classList.add('visible');
+            dorisSpeak(data.speech);
+            loadState();
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    function acceptInbound() {
+        document.getElementById('incomingOverlay').classList.remove('visible');
+        quickCmd('put them through');
+    }
+
+    function rejectInbound() {
+        document.getElementById('incomingOverlay').classList.remove('visible');
+        quickCmd('hang up');
+    }
+
+    // --- State Polling ---
+    async function loadState() {
+        try {
+            const resp = await fetch('/api/intercom/state');
+            const state = await resp.json();
+            currentState = state;
+            updateUI(state);
+        } catch (err) {}
+    }
+
+    function updateUI(state) {
+        // Status pill
+        const pill = document.getElementById('statusPill');
+        pill.className = 'status-pill';
+        if (state.dnd) {
+            pill.classList.add('status-dnd');
+            pill.textContent = '⊘ DO NOT DISTURB';
+        } else if (state.status === 'busy') {
+            pill.classList.add('status-busy');
+            pill.textContent = '● BUSY';
+        } else {
+            pill.classList.add('status-available');
+            pill.textContent = '● AVAILABLE';
+        }
+
+        // Active call
+        if (state.active_call) {
+            document.getElementById('noCall').style.display = 'none';
+            document.getElementById('activeCallInfo').style.display = 'block';
+            const call = state.active_call;
+            document.getElementById('callName').textContent = call.contact.name;
+            const co = call.contact.company ? ` — ${call.contact.company}` : '';
+            document.getElementById('callDetail').textContent = `${call.contact.phone}${co} (${call.direction})`;
+            const badge = document.getElementById('callStateBadge');
+            badge.textContent = call.state.toUpperCase();
+            badge.className = 'call-state ' + call.state;
+
+            if (call.state === 'connected' && !callTimerInterval) {
+                callStartTime = new Date(call.connected_at);
+                callTimerInterval = setInterval(updateTimer, 1000);
+            }
+            if (call.state !== 'connected') {
+                clearInterval(callTimerInterval);
+                callTimerInterval = null;
+                document.getElementById('callTimer').textContent = call.duration || '0:00';
+            }
+        } else {
+            document.getElementById('noCall').style.display = 'block';
+            document.getElementById('activeCallInfo').style.display = 'none';
+            clearInterval(callTimerInterval);
+            callTimerInterval = null;
+        }
+
+        // Contacts
+        if (state.contacts) {
+            renderContacts(state.contacts);
+        }
+
+        // Messages
+        renderMessages(state.messages || []);
+
+        // Event log
+        renderLog(state.event_log || []);
+    }
+
+    function updateTimer() {
+        if (!callStartTime) return;
+        const secs = Math.floor((Date.now() - callStartTime.getTime()) / 1000);
+        const m = Math.floor(secs / 60);
+        const s = secs % 60;
+        document.getElementById('callTimer').textContent = `${m}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function renderContacts(contacts) {
+        const el = document.getElementById('contactList');
+        if (!contacts || !contacts.length) {
+            el.innerHTML = '<div class="empty-state">No contacts loaded.</div>';
+            return;
+        }
+        el.innerHTML = contacts.map(c => `
+            <div class="contact-item" onclick="quickCmd('call ${c.name}')">
+                <div class="contact-info">
+                    <div class="contact-name">${c.name}</div>
+                    <div class="contact-detail">${c.title ? c.title + ' — ' : ''}${c.company || c.phone}</div>
+                </div>
+                <button class="contact-call-btn" onclick="event.stopPropagation(); quickCmd('call ${c.name}')">Call</button>
+            </div>
+        `).join('');
+    }
+
+    function renderMessages(messages) {
+        const el = document.getElementById('messageList');
+        if (!messages.length) {
+            el.innerHTML = '<div class="empty-state">No messages yet.</div>';
+            return;
+        }
+        el.innerHTML = messages.map(m => `
+            <div class="message-item">
+                <div class="message-header">
+                    <span class="message-from">${m.from}${m.company ? ' (' + m.company + ')' : ''}</span>
+                    <span class="message-time">${m.time}</span>
+                </div>
+                <div class="message-text">${m.text || 'No message left.'}</div>
+            </div>
+        `).join('');
+    }
+
+    function renderLog(entries) {
+        const el = document.getElementById('eventLog');
+        if (!entries.length) {
+            el.innerHTML = '<div class="empty-state">Waiting for activity...</div>';
+            return;
+        }
+        el.innerHTML = entries.reverse().map(e => `
+            <div class="log-entry">
+                <span class="log-time">${e.time}</span>
+                <span class="log-event">${e.event}</span>
+                <span class="log-detail">${e.detail}</span>
+            </div>
+        `).join('');
+    }
+
+    // Load contacts on first state fetch
+    let contactsLoaded = false;
+    const origLoadState = loadState;
+    loadState = async function() {
+        await origLoadState();
+        if (!contactsLoaded && currentState.contacts_count) {
+            try {
+                const resp = await fetch('/api/intercom/contacts');
+                const data = await resp.json();
+                renderContacts(data.contacts);
+                contactsLoaded = true;
+            } catch(e) {}
+        }
+    };
+    </script>
+</body>
+</html>
