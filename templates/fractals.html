@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPU Fractals — Pixel 9 Pro</title>
+    <style>
+        :root {
+            --bg: #06060c;
+            --card: #0e0e18;
+            --card-border: #1a1a2e;
+            --accent: #7c5cfc;
+            --accent2: #5ce1e6;
+            --accent3: #ff6b9d;
+            --text: #e0e0e8;
+            --text-dim: #6a6a80;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Canvas fills the viewport */
+        #fractal-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            position: fixed;
+            top: 0; left: 0;
+            z-index: 0;
+            cursor: crosshair;
+        }
+
+        /* HUD Overlay */
+        .hud {
+            position: fixed;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .hud > * { pointer-events: auto; }
+
+        .hud-top {
+            top: 0; left: 0; right: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding: 16px 20px;
+        }
+
+        .hud-title {
+            background: rgba(10,10,20,0.75);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 12px 20px;
+        }
+        .hud-title h1 {
+            font-size: 1.1em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #fff, var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 0.5px;
+        }
+        .hud-title .sub {
+            font-size: 0.7em;
+            color: var(--text-dim);
+            margin-top: 2px;
+        }
+
+        .hud-stats {
+            background: rgba(10,10,20,0.75);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 12px 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75em;
+            line-height: 1.6;
+            text-align: right;
+        }
+        .stat-label { color: var(--text-dim); }
+        .stat-value { color: var(--accent2); font-weight: 600; }
+        .stat-value.hot { color: var(--accent3); }
+
+        /* Control Panel */
+        .hud-bottom {
+            bottom: 0; left: 0; right: 0;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .ctrl-group {
+            background: rgba(10,10,20,0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 14px;
+            padding: 8px;
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+        .ctrl-label {
+            font-size: 0.7em;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 0 8px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            font-size: 0.8em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s;
+            background: rgba(255,255,255,0.05);
+            color: var(--text);
+            white-space: nowrap;
+        }
+        .btn:hover { background: rgba(124,92,252,0.2); border-color: var(--accent); }
+        .btn.active {
+            background: linear-gradient(135deg, var(--accent), #6246ea);
+            color: #fff;
+            border-color: var(--accent);
+            box-shadow: 0 0 20px rgba(124,92,252,0.3);
+        }
+        .btn-icon { font-size: 1.1em; padding: 8px 12px; }
+
+        .slider-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 8px;
+        }
+        .slider-wrap label {
+            font-size: 0.7em;
+            color: var(--text-dim);
+            min-width: 60px;
+        }
+        .slider-wrap input[type="range"] {
+            -webkit-appearance: none;
+            width: 100px;
+            height: 4px;
+            border-radius: 2px;
+            background: var(--card-border);
+            outline: none;
+        }
+        .slider-wrap input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(124,92,252,0.5);
+        }
+        .slider-wrap .val {
+            font-size: 0.75em;
+            color: var(--accent2);
+            font-family: monospace;
+            min-width: 30px;
+        }
+
+        /* Back link */
+        .back-link {
+            color: var(--accent2);
+            text-decoration: none;
+            font-size: 0.8em;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+        .back-link:hover { opacity: 1; }
+
+        /* Crosshair */
+        .crosshair {
+            position: fixed;
+            pointer-events: none;
+            z-index: 5;
+            width: 20px;
+            height: 20px;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            display: none;
+        }
+
+        /* Help overlay */
+        .help-toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10,10,20,0.92);
+            backdrop-filter: blur(24px);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 32px 40px;
+            z-index: 100;
+            text-align: center;
+            max-width: 420px;
+            transition: opacity 0.4s, transform 0.4s;
+        }
+        .help-toast.hidden { opacity: 0; transform: translate(-50%, -50%) scale(0.95); pointer-events: none; }
+        .help-toast h2 {
+            font-size: 1.3em;
+            margin-bottom: 16px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .help-toast p { font-size: 0.85em; line-height: 1.7; color: var(--text-dim); margin-bottom: 8px; }
+        .help-toast kbd {
+            background: var(--card-border);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            color: var(--text);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="fractal-canvas"></canvas>
+
+    <!-- HUD Top -->
+    <div class="hud hud-top">
+        <div class="hud-title">
+            <a href="/" class="back-link">← Dashboard</a>
+            <h1>GPU Fractal Explorer</h1>
+            <div class="sub">Immortalis-G715 · Pixel 9 Pro</div>
+        </div>
+        <div class="hud-stats" id="stats-panel">
+            <div><span class="stat-label">FPS </span><span class="stat-value" id="fps">0</span></div>
+            <div><span class="stat-label">Zoom </span><span class="stat-value" id="zoom-val">1.0x</span></div>
+            <div><span class="stat-label">Center </span><span class="stat-value" id="center-val">0, 0</span></div>
+            <div><span class="stat-label">Iters </span><span class="stat-value" id="iter-val">256</span></div>
+            <div><span class="stat-label">GPU </span><span class="stat-value hot" id="gpu-name">WebGL 2</span></div>
+        </div>
+    </div>
+
+    <!-- HUD Bottom Controls -->
+    <div class="hud hud-bottom">
+        <div class="ctrl-group">
+            <span class="ctrl-label">Fractal</span>
+            <button class="btn active" data-fractal="mandelbrot" onclick="setFractal(0, this)">Mandelbrot</button>
+            <button class="btn" data-fractal="julia" onclick="setFractal(1, this)">Julia Set</button>
+            <button class="btn" data-fractal="burning" onclick="setFractal(2, this)">Burning Ship</button>
+            <button class="btn" data-fractal="tricorn" onclick="setFractal(3, this)">Tricorn</button>
+            <button class="btn" data-fractal="phoenix" onclick="setFractal(4, this)">Phoenix</button>
+        </div>
+        <div class="ctrl-group">
+            <span class="ctrl-label">Color</span>
+            <button class="btn active" onclick="setColorScheme(0, this)">Neon</button>
+            <button class="btn" onclick="setColorScheme(1, this)">Fire</button>
+            <button class="btn" onclick="setColorScheme(2, this)">Ocean</button>
+            <button class="btn" onclick="setColorScheme(3, this)">Psychedelic</button>
+            <button class="btn" onclick="setColorScheme(4, this)">Mono</button>
+        </div>
+        <div class="ctrl-group">
+            <div class="slider-wrap">
+                <label>Iterations</label>
+                <input type="range" id="iter-slider" min="64" max="2048" value="256" step="64"
+                       oninput="setIterations(this.value)">
+                <span class="val" id="iter-display">256</span>
+            </div>
+        </div>
+        <div class="ctrl-group">
+            <button class="btn btn-icon" onclick="toggleAnimate()" id="anim-btn" title="Animate">▶ Animate</button>
+            <button class="btn btn-icon" onclick="resetView()" title="Reset">↺ Reset</button>
+            <button class="btn btn-icon" onclick="toggleHelp()" title="Help">?</button>
+        </div>
+    </div>
+
+    <!-- Help -->
+    <div class="help-toast hidden" id="help-panel">
+        <h2>Controls</h2>
+        <p><kbd>Click</kbd> to zoom in · <kbd>Right-click</kbd> to zoom out</p>
+        <p><kbd>Scroll</kbd> to zoom smoothly</p>
+        <p><kbd>Drag</kbd> to pan around</p>
+        <p><kbd>Space</kbd> toggle animation</p>
+        <p><kbd>R</kbd> reset view · <kbd>H</kbd> toggle this help</p>
+        <p style="margin-top: 12px; color: var(--accent2);">All rendering runs on the GPU via WebGL 2 shaders</p>
+        <button class="btn" onclick="toggleHelp()" style="margin-top: 16px;">Got it</button>
+    </div>
+
+    <script>
+    // ======================================================================
+    // WebGL 2 GPU Fractal Renderer
+    // ======================================================================
+
+    const canvas = document.getElementById('fractal-canvas');
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true });
+
+    if (!gl) {
+        document.body.innerHTML = '<div style="padding:40px;text-align:center;"><h1>WebGL 2 not supported</h1></div>';
+        throw new Error('No WebGL2');
+    }
+
+    // Detect GPU
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    if (dbg) {
+        const gpuName = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+        document.getElementById('gpu-name').textContent = gpuName.substring(0, 30);
+    }
+
+    // ---- Shader source ----
+    const VERT_SRC = `#version 300 es
+    in vec2 a_pos;
+    void main() { gl_Position = vec4(a_pos, 0, 1); }`;
+
+    const FRAG_SRC = `#version 300 es
+    precision highp float;
+    uniform vec2 u_resolution;
+    uniform vec2 u_center;
+    uniform float u_zoom;
+    uniform float u_time;
+    uniform int u_maxIter;
+    uniform int u_fractalType;
+    uniform int u_colorScheme;
+    uniform vec2 u_juliaC;
+    uniform float u_animate;
+    out vec4 fragColor;
+
+    // Smooth iteration count for anti-banding
+    vec2 csquare(vec2 z) { return vec2(z.x*z.x - z.y*z.y, 2.0*z.x*z.y); }
+    vec2 cabs_square(vec2 z) { return vec2(abs(z.x), abs(z.y)); }
+
+    // Color palettes
+    vec3 palette(float t, int scheme) {
+        t = fract(t);
+        if (scheme == 0) { // Neon
+            vec3 a = vec3(0.5, 0.5, 0.5);
+            vec3 b = vec3(0.5, 0.5, 0.5);
+            vec3 c = vec3(1.0, 1.0, 1.0);
+            vec3 d = vec3(0.0, 0.33, 0.67);
+            return a + b * cos(6.28318 * (c * t + d));
+        }
+        if (scheme == 1) { // Fire
+            vec3 a = vec3(0.5, 0.5, 0.5);
+            vec3 b = vec3(0.5, 0.5, 0.5);
+            vec3 c = vec3(1.0, 1.0, 0.5);
+            vec3 d = vec3(0.0, 0.10, 0.20);
+            return a + b * cos(6.28318 * (c * t + d));
+        }
+        if (scheme == 2) { // Ocean
+            vec3 a = vec3(0.5, 0.5, 0.5);
+            vec3 b = vec3(0.5, 0.5, 0.5);
+            vec3 c = vec3(0.8, 0.8, 0.5);
+            vec3 d = vec3(0.20, 0.40, 0.60);
+            return a + b * cos(6.28318 * (c * t + d));
+        }
+        if (scheme == 3) { // Psychedelic
+            vec3 a = vec3(0.5, 0.5, 0.5);
+            vec3 b = vec3(0.5, 0.5, 0.5);
+            vec3 c = vec3(2.0, 1.0, 0.5);
+            vec3 d = vec3(0.50, 0.20, 0.25);
+            return a + b * cos(6.28318 * (c * t + d));
+        }
+        // Mono
+        float v = pow(t, 0.5);
+        return vec3(v * 0.85, v * 0.9, v);
+    }
+
+    void main() {
+        vec2 uv = (gl_FragCoord.xy - u_resolution * 0.5) / min(u_resolution.x, u_resolution.y);
+        vec2 c, z;
+
+        // Map screen coords to fractal space
+        vec2 pos = uv / u_zoom + u_center;
+
+        // Animation for Julia parameter
+        float animTime = u_time * 0.3;
+        vec2 juliaC = u_juliaC;
+        if (u_animate > 0.5) {
+            juliaC = vec2(
+                0.355 + 0.3 * cos(animTime * 0.7) * sin(animTime * 0.3),
+                0.355 + 0.3 * sin(animTime * 0.5) * cos(animTime * 0.2)
+            );
+        }
+
+        float extra = 0.0; // For Phoenix fractal
+
+        if (u_fractalType == 0) { // Mandelbrot
+            c = pos; z = vec2(0.0);
+        } else if (u_fractalType == 1) { // Julia
+            z = pos; c = juliaC;
+        } else if (u_fractalType == 2) { // Burning Ship
+            c = pos; z = vec2(0.0);
+        } else if (u_fractalType == 3) { // Tricorn
+            c = pos; z = vec2(0.0);
+        } else { // Phoenix
+            z = pos; c = juliaC;
+        }
+
+        float i;
+        vec2 prevZ = vec2(0.0);
+        for (i = 0.0; i < float(u_maxIter); i += 1.0) {
+            float zx2 = z.x * z.x;
+            float zy2 = z.y * z.y;
+
+            if (zx2 + zy2 > 256.0) break;
+
+            if (u_fractalType == 2) { // Burning Ship
+                z = vec2(abs(z.x), abs(z.y));
+                z = vec2(zx2 - zy2 + c.x, 2.0 * z.x * z.y + c.y);
+            } else if (u_fractalType == 3) { // Tricorn
+                z = vec2(zx2 - zy2 + c.x, -2.0 * z.x * z.y + c.y);
+            } else if (u_fractalType == 4) { // Phoenix
+                vec2 newZ = vec2(zx2 - zy2 + c.x + 0.5667 * prevZ.x,
+                                 2.0 * z.x * z.y + 0.5667 * prevZ.y);
+                prevZ = z;
+                z = newZ;
+            } else { // Mandelbrot / Julia
+                z = vec2(zx2 - zy2, 2.0 * z.x * z.y) + c;
+            }
+        }
+
+        vec3 color;
+        if (i >= float(u_maxIter)) {
+            color = vec3(0.0);
+        } else {
+            // Smooth iteration count
+            float log_zn = log(z.x*z.x + z.y*z.y) * 0.5;
+            float nu = log(log_zn / log(2.0)) / log(2.0);
+            float smooth_i = i + 1.0 - nu;
+
+            // Animated color cycling
+            float colorShift = u_animate > 0.5 ? u_time * 0.05 : 0.0;
+            float t = smooth_i / float(u_maxIter) * 8.0 + colorShift;
+
+            color = palette(t, u_colorScheme);
+
+            // Inner glow near set boundary
+            float edge = smooth_i / float(u_maxIter);
+            color *= (1.0 + 0.3 * exp(-edge * 10.0));
+        }
+
+        // Subtle vignette
+        vec2 vigUV = gl_FragCoord.xy / u_resolution;
+        float vig = 1.0 - 0.3 * length(vigUV - 0.5);
+
+        fragColor = vec4(color * vig, 1.0);
+    }`;
+
+    // ---- Compile shaders ----
+    function createShader(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+            console.error(gl.getShaderInfoLog(s));
+            gl.deleteShader(s);
+            return null;
+        }
+        return s;
+    }
+
+    const vs = createShader(gl.VERTEX_SHADER, VERT_SRC);
+    const fs = createShader(gl.FRAGMENT_SHADER, FRAG_SRC);
+    const program = gl.createProgram();
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        console.error(gl.getProgramInfoLog(program));
+    }
+    gl.useProgram(program);
+
+    // Fullscreen quad
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(program, 'a_pos');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    // Uniforms
+    const loc = {};
+    ['u_resolution','u_center','u_zoom','u_time','u_maxIter',
+     'u_fractalType','u_colorScheme','u_juliaC','u_animate'].forEach(n => {
+        loc[n] = gl.getUniformLocation(program, n);
+    });
+
+    // ---- State ----
+    let state = {
+        centerX: -0.5, centerY: 0.0,
+        zoom: 0.35,
+        maxIter: 256,
+        fractalType: 0,
+        colorScheme: 0,
+        juliaC: [-0.4, 0.6],
+        animate: false,
+        time: 0,
+    };
+
+    // Preset views per fractal
+    const PRESETS = {
+        0: { cx: -0.5, cy: 0, zoom: 0.35 },        // Mandelbrot
+        1: { cx: 0, cy: 0, zoom: 0.4 },              // Julia
+        2: { cx: -0.4, cy: -0.5, zoom: 0.35 },       // Burning Ship
+        3: { cx: -0.5, cy: 0, zoom: 0.35 },           // Tricorn
+        4: { cx: 0, cy: 0, zoom: 0.4 },               // Phoenix
+    };
+
+    // ---- Resize ----
+    function resize() {
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = window.innerWidth * dpr;
+        canvas.height = window.innerHeight * dpr;
+        gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ---- Render loop ----
+    let lastTime = 0, frameCount = 0, fpsTimer = 0, currentFps = 0;
+
+    function render(now) {
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+        if (state.animate) state.time += dt;
+
+        // FPS counter
+        frameCount++;
+        fpsTimer += dt;
+        if (fpsTimer >= 0.5) {
+            currentFps = Math.round(frameCount / fpsTimer);
+            document.getElementById('fps').textContent = currentFps;
+            frameCount = 0;
+            fpsTimer = 0;
+        }
+
+        gl.uniform2f(loc.u_resolution, canvas.width, canvas.height);
+        gl.uniform2f(loc.u_center, state.centerX, state.centerY);
+        gl.uniform1f(loc.u_zoom, state.zoom);
+        gl.uniform1f(loc.u_time, state.time);
+        gl.uniform1i(loc.u_maxIter, state.maxIter);
+        gl.uniform1i(loc.u_fractalType, state.fractalType);
+        gl.uniform1i(loc.u_colorScheme, state.colorScheme);
+        gl.uniform2f(loc.u_juliaC, state.juliaC[0], state.juliaC[1]);
+        gl.uniform1f(loc.u_animate, state.animate ? 1.0 : 0.0);
+
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        // Update HUD
+        const zoomStr = state.zoom >= 1e6 ? state.zoom.toExponential(1) : state.zoom.toFixed(1);
+        document.getElementById('zoom-val').textContent = zoomStr + 'x';
+        document.getElementById('center-val').textContent =
+            state.centerX.toFixed(6) + ', ' + state.centerY.toFixed(6);
+        document.getElementById('iter-val').textContent = state.maxIter;
+
+        requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+
+    // ---- Interaction ----
+
+    // Smooth zoom with wheel
+    canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        const zoomFactor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+
+        // Zoom toward cursor position
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const mx = (e.clientX - rect.width / 2) / Math.min(rect.width, rect.height);
+        const my = -(e.clientY - rect.height / 2) / Math.min(rect.width, rect.height);
+
+        const worldX = mx / state.zoom + state.centerX;
+        const worldY = my / state.zoom + state.centerY;
+
+        state.zoom *= zoomFactor;
+
+        state.centerX = worldX - mx / state.zoom;
+        state.centerY = worldY - my / state.zoom;
+    }, { passive: false });
+
+    // Click to zoom  in/out
+    canvas.addEventListener('click', e => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = (e.clientX - rect.width / 2) / Math.min(rect.width, rect.height);
+        const my = -(e.clientY - rect.height / 2) / Math.min(rect.width, rect.height);
+
+        state.centerX += mx / state.zoom;
+        state.centerY += my / state.zoom;
+        state.zoom *= 2.5;
+    });
+
+    canvas.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        state.zoom /= 2.5;
+    });
+
+    // Drag to pan
+    let dragging = false, dragStart = { x: 0, y: 0 }, dragCenter = { x: 0, y: 0 };
+    canvas.addEventListener('mousedown', e => {
+        if (e.button === 0) {
+            dragging = true;
+            dragStart = { x: e.clientX, y: e.clientY };
+            dragCenter = { x: state.centerX, y: state.centerY };
+            canvas.style.cursor = 'grabbing';
+            e.preventDefault();
+        }
+    });
+    window.addEventListener('mousemove', e => {
+        if (!dragging) return;
+        const rect = canvas.getBoundingClientRect();
+        const scale = Math.min(rect.width, rect.height);
+        const dx = (e.clientX - dragStart.x) / scale / state.zoom;
+        const dy = (e.clientY - dragStart.y) / scale / state.zoom;
+        state.centerX = dragCenter.x - dx;
+        state.centerY = dragCenter.y + dy;
+    });
+    window.addEventListener('mouseup', () => {
+        dragging = false;
+        canvas.style.cursor = 'crosshair';
+    });
+
+    // Touch support (pinch/pan)
+    let touches = [];
+    let touchZoomDist = 0;
+    canvas.addEventListener('touchstart', e => {
+        e.preventDefault();
+        touches = [...e.touches];
+        if (touches.length === 2) {
+            const dx = touches[0].clientX - touches[1].clientX;
+            const dy = touches[0].clientY - touches[1].clientY;
+            touchZoomDist = Math.sqrt(dx*dx + dy*dy);
+        }
+        if (touches.length === 1) {
+            dragStart = { x: touches[0].clientX, y: touches[0].clientY };
+            dragCenter = { x: state.centerX, y: state.centerY };
+        }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', e => {
+        e.preventDefault();
+        const t = [...e.touches];
+        if (t.length === 2 && touches.length === 2) {
+            const dx = t[0].clientX - t[1].clientX;
+            const dy = t[0].clientY - t[1].clientY;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            const factor = dist / touchZoomDist;
+            state.zoom *= factor;
+            touchZoomDist = dist;
+        } else if (t.length === 1) {
+            const rect = canvas.getBoundingClientRect();
+            const scale = Math.min(rect.width, rect.height);
+            const dx = (t[0].clientX - dragStart.x) / scale / state.zoom;
+            const dy = (t[0].clientY - dragStart.y) / scale / state.zoom;
+            state.centerX = dragCenter.x - dx;
+            state.centerY = dragCenter.y + dy;
+        }
+        touches = t;
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', e => {
+        touches = [...e.touches];
+    });
+
+    // Double-tap to zoom
+    let lastTap = 0;
+    canvas.addEventListener('touchend', e => {
+        const now = Date.now();
+        if (now - lastTap < 300 && e.changedTouches.length === 1) {
+            const t = e.changedTouches[0];
+            const rect = canvas.getBoundingClientRect();
+            const mx = (t.clientX - rect.width / 2) / Math.min(rect.width, rect.height);
+            const my = -(t.clientY - rect.height / 2) / Math.min(rect.width, rect.height);
+            state.centerX += mx / state.zoom;
+            state.centerY += my / state.zoom;
+            state.zoom *= 3;
+        }
+        lastTap = now;
+    });
+
+    // Keyboard
+    window.addEventListener('keydown', e => {
+        if (e.code === 'Space') { e.preventDefault(); toggleAnimate(); }
+        if (e.code === 'KeyR') resetView();
+        if (e.code === 'KeyH') toggleHelp();
+        if (e.code === 'Equal' || e.code === 'NumpadAdd') state.zoom *= 1.5;
+        if (e.code === 'Minus' || e.code === 'NumpadSubtract') state.zoom /= 1.5;
+        if (e.code === 'ArrowUp') state.centerY += 0.1 / state.zoom;
+        if (e.code === 'ArrowDown') state.centerY -= 0.1 / state.zoom;
+        if (e.code === 'ArrowLeft') state.centerX -= 0.1 / state.zoom;
+        if (e.code === 'ArrowRight') state.centerX += 0.1 / state.zoom;
+    });
+
+    // ---- UI Controls ----
+
+    function setFractal(type, btn) {
+        state.fractalType = type;
+        const p = PRESETS[type];
+        state.centerX = p.cx;
+        state.centerY = p.cy;
+        state.zoom = p.zoom;
+        document.querySelectorAll('[data-fractal]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function setColorScheme(scheme, btn) {
+        state.colorScheme = scheme;
+        btn.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function setIterations(val) {
+        state.maxIter = parseInt(val);
+        document.getElementById('iter-display').textContent = val;
+    }
+
+    function toggleAnimate() {
+        state.animate = !state.animate;
+        const btn = document.getElementById('anim-btn');
+        btn.textContent = state.animate ? '⏸ Pause' : '▶ Animate';
+        btn.classList.toggle('active', state.animate);
+    }
+
+    function resetView() {
+        const p = PRESETS[state.fractalType];
+        state.centerX = p.cx;
+        state.centerY = p.cy;
+        state.zoom = p.zoom;
+        state.time = 0;
+    }
+
+    function toggleHelp() {
+        document.getElementById('help-panel').classList.toggle('hidden');
+    }
+
+    // Start with animation on for Julia set when selected
+    // Auto-start subtle animation
+    setTimeout(() => {
+        if (!state.animate) {
+            toggleAnimate();
+        }
+    }, 2000);
+
+    </script>
+</body>
+</html>

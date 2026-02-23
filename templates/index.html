@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pocket Server — Pixel 9 Pro</title>
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --card: #12121a;
+            --card-border: #1e1e2e;
+            --accent: #7c5cfc;
+            --accent2: #5ce1e6;
+            --accent3: #ff6b9d;
+            --text: #e0e0e8;
+            --text-dim: #8888a0;
+            --success: #4ade80;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --radius: 12px;
+            --glow: 0 0 30px rgba(124, 92, 252, 0.15);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        /* Animated gradient background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 30% 50%, rgba(124, 92, 252, 0.05) 0%, transparent 50%),
+                        radial-gradient(circle at 70% 50%, rgba(92, 225, 230, 0.04) 0%, transparent 50%),
+                        radial-gradient(circle at 50% 80%, rgba(255, 107, 157, 0.03) 0%, transparent 50%);
+            animation: bgFloat 20s ease-in-out infinite;
+            z-index: -1;
+        }
+        @keyframes bgFloat {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(2%, -2%) rotate(1deg); }
+            66% { transform: translate(-1%, 1%) rotate(-1deg); }
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+        /* Header */
+        .header {
+            text-align: center;
+            padding: 40px 20px 30px;
+            position: relative;
+        }
+        .header-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: #fff;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 16px;
+        }
+        .header-badge .pulse {
+            width: 8px; height: 8px;
+            background: #4ade80;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.5); }
+        }
+        .header h1 {
+            font-size: 3em;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff 0%, var(--accent) 50%, var(--accent2) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.2;
+        }
+        .header .subtitle {
+            color: var(--text-dim);
+            font-size: 1.1em;
+            margin-top: 8px;
+        }
+
+        /* Card Grid */
+        .grid { display: grid; gap: 20px; margin-bottom: 20px; }
+        .grid-3 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+        .grid-2 { grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); }
+        .grid-4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius);
+            padding: 24px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .card:hover {
+            border-color: var(--accent);
+            box-shadow: var(--glow);
+            transform: translateY(-2px);
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .card:hover::before { opacity: 1; }
+
+        .card-title {
+            font-size: 0.8em;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-title .icon { font-size: 1.2em; }
+        .card-value {
+            font-size: 2.5em;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+        .card-detail { color: var(--text-dim); font-size: 0.9em; margin-top: 4px; }
+
+        /* Stat bars */
+        .stat-bar {
+            height: 6px;
+            background: var(--card-border);
+            border-radius: 3px;
+            margin-top: 12px;
+            overflow: hidden;
+        }
+        .stat-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.6s ease;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+        }
+        .stat-bar-fill.warning { background: linear-gradient(90deg, var(--warning), #f59e0b); }
+        .stat-bar-fill.danger { background: linear-gradient(90deg, var(--danger), #dc2626); }
+
+        /* CPU Core Grid */
+        .core-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+        .core {
+            background: var(--bg);
+            border-radius: 8px;
+            padding: 8px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .core-label { font-size: 0.7em; color: var(--text-dim); }
+        .core-value { font-size: 1.1em; font-weight: 700; margin-top: 2px; }
+        .core-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--card-border);
+        }
+        .core-bar-fill {
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.5s;
+        }
+
+        /* Device Info Table */
+        .info-table { width: 100%; }
+        .info-table tr { border-bottom: 1px solid var(--card-border); }
+        .info-table td {
+            padding: 10px 0;
+            vertical-align: top;
+        }
+        .info-table td:first-child {
+            color: var(--text-dim);
+            font-size: 0.85em;
+            width: 40%;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .info-table td:last-child { font-weight: 500; }
+        .chip-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, rgba(124,92,252,0.15), rgba(92,225,230,0.15));
+            border: 1px solid rgba(124,92,252,0.3);
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 0.85em;
+        }
+
+        /* Code Editor */
+        .code-area {
+            width: 100%;
+            min-height: 200px;
+            background: var(--bg);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            color: var(--accent2);
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 14px;
+            padding: 16px;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        .code-area:focus { border-color: var(--accent); }
+
+        .btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.9em;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), #6246ea);
+            color: #fff;
+        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(124,92,252,0.4); }
+        .btn-secondary {
+            background: var(--card-border);
+            color: var(--text);
+        }
+        .btn-accent {
+            background: linear-gradient(135deg, var(--accent3), #e84393);
+            color: #fff;
+        }
+        .btn-accent:hover { box-shadow: 0 4px 20px rgba(255,107,157,0.4); }
+
+        .output-box {
+            background: var(--bg);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            margin-top: 12px;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+            color: var(--success);
+        }
+        .output-box.error { color: var(--danger); }
+
+        /* File Browser */
+        .file-list { list-style: none; }
+        .file-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .file-item:hover { background: var(--bg); }
+        .file-icon { font-size: 1.2em; width: 24px; text-align: center; }
+        .file-name { flex: 1; font-size: 0.9em; }
+        .file-size { color: var(--text-dim); font-size: 0.8em; }
+
+        /* Raytracer */
+        .render-container { text-align: center; }
+        .render-container img {
+            max-width: 100%;
+            border-radius: 8px;
+            border: 1px solid var(--card-border);
+            margin-top: 16px;
+        }
+
+        /* Section titles */
+        .section-title {
+            font-size: 1.4em;
+            font-weight: 700;
+            margin: 40px 0 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .section-title::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, var(--card-border), transparent);
+        }
+
+        /* Chart area */
+        .mini-chart { height: 80px; display: flex; align-items: flex-end; gap: 2px; margin-top: 12px; }
+        .mini-chart-bar {
+            flex: 1;
+            background: linear-gradient(to top, var(--accent), var(--accent2));
+            border-radius: 2px 2px 0 0;
+            min-height: 2px;
+            transition: height 0.3s;
+            opacity: 0.7;
+        }
+
+        /* Tabs */
+        .tab-row { display: flex; gap: 4px; margin-bottom: 16px; }
+        .tab {
+            padding: 8px 20px;
+            background: var(--bg);
+            border: 1px solid var(--card-border);
+            border-radius: 8px 8px 0 0;
+            color: var(--text-dim);
+            cursor: pointer;
+            font-size: 0.85em;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .tab.active {
+            background: var(--card);
+            color: var(--text);
+            border-color: var(--accent);
+            border-bottom-color: var(--card);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header h1 { font-size: 2em; }
+            .grid-2, .grid-3 { grid-template-columns: 1fr; }
+            .core-grid { grid-template-columns: repeat(4, 1fr); }
+            .card-value { font-size: 2em; }
+        }
+
+        /* Floating phone icon */
+        .phone-graphic {
+            width: 120px;
+            height: 220px;
+            border: 3px solid var(--accent);
+            border-radius: 24px;
+            margin: 0 auto 20px;
+            position: relative;
+            background: var(--card);
+            box-shadow: var(--glow), inset 0 0 30px rgba(124,92,252,0.05);
+        }
+        .phone-graphic .screen {
+            position: absolute;
+            top: 16px; left: 8px; right: 8px; bottom: 16px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            opacity: 0.2;
+            animation: screenPulse 3s ease-in-out infinite;
+        }
+        .phone-graphic .notch {
+            position: absolute;
+            top: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 6px;
+            background: var(--bg);
+            border-radius: 3px;
+        }
+        @keyframes screenPulse {
+            0%, 100% { opacity: 0.15; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-dim);
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="phone-graphic">
+                <div class="notch"></div>
+                <div class="screen"></div>
+            </div>
+            <div class="header-badge"><span class="pulse"></span> Server Online</div>
+            <h1>Pocket Server</h1>
+            <p class="subtitle">
+                A full web application server running entirely on a {{ info.device }}
+            </p>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="grid grid-4">
+            <div class="card">
+                <div class="card-title"><span class="icon">⚡</span> CPU</div>
+                <div class="card-value" id="cpu-avg">—%</div>
+                <div class="card-detail">{{ info.total_cores }} cores · Tensor G4</div>
+                <div class="stat-bar"><div class="stat-bar-fill" id="cpu-bar" style="width: 0%"></div></div>
+            </div>
+            <div class="card">
+                <div class="card-title"><span class="icon">🧠</span> Memory</div>
+                <div class="card-value" id="mem-val">{{ info.ram_used_gb }}G</div>
+                <div class="card-detail">of {{ info.ram_total_gb }} GB</div>
+                <div class="stat-bar"><div class="stat-bar-fill" id="mem-bar" style="width: {{ info.ram_percent }}%"></div></div>
+            </div>
+            <div class="card">
+                <div class="card-title"><span class="icon">💾</span> Storage</div>
+                <div class="card-value">{{ info.disk_used_gb }}G</div>
+                <div class="card-detail">of {{ info.disk_total_gb }} GB</div>
+                <div class="stat-bar"><div class="stat-bar-fill" id="disk-bar" style="width: {{ info.disk_percent }}%"></div></div>
+            </div>
+            <div class="card">
+                <div class="card-title"><span class="icon">🕐</span> Uptime</div>
+                <div class="card-value" id="uptime-val" style="font-size: 1.4em;">{{ info.server_uptime }}</div>
+                <div class="card-detail">Server uptime</div>
+            </div>
+        </div>
+
+        <!-- CPU Cores + Device Info -->
+        <div class="section-title">📱 Device & CPU</div>
+        <div class="grid grid-2">
+            <div class="card">
+                <div class="card-title"><span class="icon">🔬</span> Per-Core Usage</div>
+                <div class="core-grid" id="core-grid">
+                    {% for i in range(info.total_cores) %}
+                    <div class="core">
+                        <div class="core-label">Core {{ i }}</div>
+                        <div class="core-value" id="core-{{ i }}">—%</div>
+                        <div class="core-bar"><div class="core-bar-fill" id="core-bar-{{ i }}" style="width: 0%"></div></div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="mini-chart" id="cpu-chart"></div>
+            </div>
+            <div class="card">
+                <div class="card-title"><span class="icon">📋</span> System Information</div>
+                <table class="info-table">
+                    <tr><td>Device</td><td>{{ info.device }}</td></tr>
+                    <tr><td>SoC</td><td><span class="chip-badge">{{ info.soc }}</span></td></tr>
+                    <tr>
+                        <td>CPU Cores</td>
+                        <td>
+                            {% for name, count in info.cpu_cores.items() %}
+                            {{ count }}× {{ name }}<br>
+                            {% endfor %}
+                        </td>
+                    </tr>
+                    <tr><td>Architecture</td><td>{{ info.arch }}</td></tr>
+                    <tr><td>OS</td><td>{{ info.distro }}</td></tr>
+                    <tr><td>Kernel</td><td>{{ info.os }}</td></tr>
+                    <tr><td>Python</td><td>{{ info.python }}</td></tr>
+                    <tr><td>RAM</td><td>{{ info.ram_total_gb }} GB</td></tr>
+                    <tr><td>Storage</td><td>{{ info.disk_total_gb }} GB</td></tr>
+                    <tr><td>System Uptime</td><td>{{ info.uptime }}</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- Interactive Demos -->
+        <div class="section-title">🧪 Interactive Demos</div>
+        <div class="grid grid-2">
+            <!-- Code Sandbox -->
+            <div class="card">
+                <div class="card-title"><span class="icon">🐍</span> Python Sandbox</div>
+                <p style="color: var(--text-dim); font-size: 0.85em; margin-bottom: 12px;">
+                    Execute Python code in real-time on the Tensor G4 processor
+                </p>
+                <textarea class="code-area" id="code-input"># Try running this on a phone! 🚀
+import math
+import time
+
+start = time.time()
+
+# Calculate π using Leibniz formula
+pi = 0
+for i in range(1_000_000):
+    pi += ((-1) ** i) / (2 * i + 1)
+pi *= 4
+
+elapsed = time.time() - start
+print(f"π ≈ {pi:.10f}")
+print(f"Actual: {math.pi:.10f}")
+print(f"Computed in {elapsed*1000:.1f}ms")
+print(f"On a phone! 📱")</textarea>
+                <div style="display: flex; gap: 8px; margin-top: 12px;">
+                    <button class="btn btn-primary" onclick="runCode()">▶ Run Code</button>
+                    <button class="btn btn-secondary" onclick="loadExample('fibonacci')">Fibonacci</button>
+                    <button class="btn btn-secondary" onclick="loadExample('matrix')">Matrix</button>
+                    <button class="btn btn-secondary" onclick="loadExample('mandelbrot')">Mandelbrot</button>
+                </div>
+                <div class="output-box" id="code-output" style="display:none;"></div>
+            </div>
+
+            <!-- Raytracer -->
+            <div class="card">
+                <div class="card-title"><span class="icon">🎨</span> C Raytracer (Compiled Natively)</div>
+                <p style="color: var(--text-dim); font-size: 0.85em; margin-bottom: 12px;">
+                    A C raytracer compiled with GCC on the Tensor G4 — renders a 3D scene with reflections and shadows
+                </p>
+                <div class="render-container" id="render-container">
+                    <button class="btn btn-accent" onclick="runRaytracer()">🎬 Render Scene</button>
+                    <div id="render-status" style="color: var(--text-dim); font-size: 0.85em; margin-top: 8px;"></div>
+                    <img id="render-image" style="display:none;" />
+                </div>
+            </div>
+
+            <!-- GPU Fractals -->
+            <div class="card" style="grid-column: 1 / -1;">
+                <div class="card-title"><span class="icon">🌀</span> GPU Fractal Explorer</div>
+                <p style="color: var(--text-dim); font-size: 0.85em; margin-bottom: 16px;">
+                    Real-time WebGL 2 fractal renderer running on the Immortalis-G715 GPU.<br>
+                    Mandelbrot, Julia, Burning Ship, Tricorn & Phoenix fractals with smooth animations,
+                    interactive zoom, and multiple color palettes — all at 60fps on a phone.
+                </p>
+                <a href="/fractals" class="btn btn-primary" style="text-decoration: none; display: inline-block;">
+                    🌀 Launch Fractal Explorer
+                </a>
+            </div>
+        </div>
+
+        <!-- Benchmark + File Browser -->
+        <div class="grid grid-2">
+            <div class="card">
+                <div class="card-title"><span class="icon">🏎️</span> CPU Benchmark</div>
+                <p style="color: var(--text-dim); font-size: 0.85em; margin-bottom: 12px;">
+                    Prime number sieve — see how fast the Tensor G4 crunches numbers
+                </p>
+                <button class="btn btn-primary" onclick="runBenchmark()" id="bench-btn">🚀 Run Benchmark</button>
+                <div class="output-box" id="bench-output" style="display:none;"></div>
+            </div>
+
+            <!-- File Browser -->
+            <div class="card">
+                <div class="card-title"><span class="icon">📁</span> File Browser</div>
+                <div id="file-path" style="color: var(--accent2); font-size: 0.85em; margin-bottom: 12px; font-family: monospace;">/root/projects</div>
+                <ul class="file-list" id="file-list"></ul>
+            </div>
+        </div>
+
+        <!-- Network Stats -->
+        <div class="section-title">📡 Network</div>
+        <div class="grid grid-3">
+            <div class="card">
+                <div class="card-title"><span class="icon">📤</span> Sent</div>
+                <div class="card-value" id="net-sent">—</div>
+                <div class="card-detail">Total bytes sent</div>
+            </div>
+            <div class="card">
+                <div class="card-title"><span class="icon">📥</span> Received</div>
+                <div class="card-value" id="net-recv">—</div>
+                <div class="card-detail">Total bytes received</div>
+            </div>
+            <div class="card">
+                <div class="card-title"><span class="icon">📊</span> Load Average</div>
+                <div class="card-value" id="load-avg" style="font-size: 1.6em;">—</div>
+                <div class="card-detail">1 / 5 / 15 min</div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Pocket Server · Running on <strong>{{ info.device }}</strong> · {{ info.soc }} · {{ info.ram_total_gb }}GB RAM</p>
+            <p style="margin-top: 4px;">Served via Ubuntu 25.10 + PRoot-Distro + VS Code Tunnel</p>
+        </div>
+    </div>
+
+    <script>
+        const EXAMPLES = {
+            fibonacci: `# Fibonacci sequence on Tensor G4
+import time
+start = time.time()
+
+def fib(n, memo={}):
+    if n in memo: return memo[n]
+    if n <= 1: return n
+    memo[n] = fib(n-1, memo) + fib(n-2, memo)
+    return memo[n]
+
+n = 500
+result = fib(n)
+elapsed = (time.time() - start) * 1000
+print(f"fib({n}) = {result}")
+print(f"({len(str(result))} digits!)")
+print(f"Computed in {elapsed:.2f}ms on Pixel 9 Pro")`,
+
+            matrix: `# Matrix multiplication benchmark
+import time
+import random
+
+N = 100
+A = [[random.random() for _ in range(N)] for _ in range(N)]
+B = [[random.random() for _ in range(N)] for _ in range(N)]
+
+start = time.time()
+C = [[sum(A[i][k]*B[k][j] for k in range(N)) for j in range(N)] for i in range(N)]
+elapsed = (time.time() - start) * 1000
+
+print(f"Multiplied two {N}×{N} matrices")
+print(f"Time: {elapsed:.0f}ms")
+print(f"C[0][0] = {C[0][0]:.6f}")
+print(f"Running on Google Tensor G4! 🔥")`,
+
+            mandelbrot: `# Mandelbrot zoom benchmark — CPU vs GPU comparison
+import time
+W, H = 120, 40
+max_iter = 100
+cx, cy, zoom = -0.7435, 0.1314, 200  # Seahorse valley
+
+start = time.time()
+pixels = 0
+for y in range(H):
+    row = ""
+    for x in range(W):
+        zr = zi = 0
+        cr = (x - W/2) / zoom + cx
+        ci = (y - H/2) / zoom + cy
+        i = 0
+        while zr*zr + zi*zi < 4 and i < max_iter:
+            zr, zi = zr*zr - zi*zi + cr, 2*zr*zi + ci
+            i += 1
+        row += " .'\":;Il!i><~+_-?][}{)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$"[min(i * 66 // max_iter, 65)]
+        pixels += 1
+    print(row)
+elapsed = (time.time() - start) * 1000
+print(f"\\n{pixels:,} pixels · Seahorse Valley · {elapsed:.0f}ms on CPU")
+print(f"Now try /fractals for GPU-accelerated version at 60fps! 🌀")`
+        };
+
+        // CPU history for mini-chart
+        const cpuHistory = [];
+        const MAX_HISTORY = 60;
+
+        // Poll stats
+        async function pollStats() {
+            try {
+                const res = await fetch('/api/stats');
+                const d = await res.json();
+
+                // CPU
+                document.getElementById('cpu-avg').textContent = d.cpu_avg + '%';
+                const cpuBar = document.getElementById('cpu-bar');
+                cpuBar.style.width = d.cpu_avg + '%';
+                cpuBar.className = 'stat-bar-fill' + (d.cpu_avg > 80 ? ' danger' : d.cpu_avg > 50 ? ' warning' : '');
+
+                // Per core
+                d.cpu_percent.forEach((val, i) => {
+                    const el = document.getElementById('core-' + i);
+                    const bar = document.getElementById('core-bar-' + i);
+                    if (el) { el.textContent = val + '%'; }
+                    if (bar) { bar.style.width = val + '%'; }
+                });
+
+                // CPU History chart
+                cpuHistory.push(d.cpu_avg);
+                if (cpuHistory.length > MAX_HISTORY) cpuHistory.shift();
+                updateMiniChart();
+
+                // Memory
+                document.getElementById('mem-val').textContent = d.mem_used_gb + 'G';
+                const memBar = document.getElementById('mem-bar');
+                memBar.style.width = d.mem_percent + '%';
+                memBar.className = 'stat-bar-fill' + (d.mem_percent > 85 ? ' danger' : d.mem_percent > 60 ? ' warning' : '');
+
+                // Disk
+                document.getElementById('disk-bar').style.width = d.disk_percent + '%';
+
+                // Uptime
+                document.getElementById('uptime-val').textContent = d.server_uptime;
+
+                // Network
+                document.getElementById('net-sent').textContent = d.net_sent_mb + ' MB';
+                document.getElementById('net-recv').textContent = d.net_recv_mb + ' MB';
+
+                // Load
+                document.getElementById('load-avg').textContent = d.load_avg.join(' / ');
+
+            } catch (e) { console.error('Poll error:', e); }
+        }
+
+        function updateMiniChart() {
+            const chart = document.getElementById('cpu-chart');
+            chart.innerHTML = '';
+            cpuHistory.forEach(val => {
+                const bar = document.createElement('div');
+                bar.className = 'mini-chart-bar';
+                bar.style.height = Math.max(2, val) + '%';
+                chart.appendChild(bar);
+            });
+        }
+
+        // Code execution
+        async function runCode() {
+            const code = document.getElementById('code-input').value;
+            const output = document.getElementById('code-output');
+            output.style.display = 'block';
+            output.className = 'output-box';
+            output.textContent = '⏳ Executing on Tensor G4...';
+
+            try {
+                const res = await fetch('/api/execute', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({code})
+                });
+                const d = await res.json();
+                if (d.error) {
+                    output.className = 'output-box error';
+                    output.textContent = d.error;
+                } else {
+                    output.textContent = d.output + `\n⏱ Execution time: ${d.duration_ms}ms`;
+                }
+            } catch (e) {
+                output.className = 'output-box error';
+                output.textContent = 'Error: ' + e.message;
+            }
+        }
+
+        function loadExample(name) {
+            document.getElementById('code-input').value = EXAMPLES[name];
+        }
+
+        // Raytracer
+        async function runRaytracer() {
+            const status = document.getElementById('render-status');
+            const img = document.getElementById('render-image');
+            status.textContent = '⏳ Rendering 3D scene with ray tracing on Tensor G4...';
+            img.style.display = 'none';
+
+            try {
+                const res = await fetch('/api/raytracer');
+                const d = await res.json();
+                if (d.error) {
+                    status.textContent = '❌ ' + d.error;
+                } else {
+                    img.src = d.image;
+                    img.style.display = 'block';
+                    status.textContent = `✅ Rendered ${d.width}×${d.height} in ${d.duration_ms}ms on Tensor G4`;
+                }
+            } catch (e) {
+                status.textContent = '❌ ' + e.message;
+            }
+        }
+
+        // Benchmark
+        async function runBenchmark() {
+            const btn = document.getElementById('bench-btn');
+            const output = document.getElementById('bench-output');
+            btn.disabled = true;
+            btn.textContent = '⏳ Crunching...';
+            output.style.display = 'block';
+            output.textContent = 'Running prime sieve on Tensor G4...';
+
+            try {
+                const res = await fetch('/api/benchmark', {method: 'POST'});
+                const d = await res.json();
+                output.textContent = d.description;
+            } catch (e) {
+                output.className = 'output-box error';
+                output.textContent = 'Error: ' + e.message;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🚀 Run Benchmark';
+            }
+        }
+
+        // File browser
+        async function browseFiles(path) {
+            try {
+                const res = await fetch('/api/files?path=' + encodeURIComponent(path));
+                const d = await res.json();
+                if (d.error) return;
+
+                document.getElementById('file-path').textContent = d.path;
+                const list = document.getElementById('file-list');
+                list.innerHTML = '';
+
+                // Parent dir
+                if (d.path !== '/') {
+                    const li = document.createElement('li');
+                    li.className = 'file-item';
+                    li.innerHTML = '<span class="file-icon">📂</span><span class="file-name">..</span>';
+                    li.onclick = () => browseFiles(d.parent);
+                    list.appendChild(li);
+                }
+
+                d.entries.forEach(e => {
+                    const li = document.createElement('li');
+                    li.className = 'file-item';
+                    const icon = e.is_dir ? '📁' : (e.name.endsWith('.py') ? '🐍' : e.name.endsWith('.c') ? '⚙️' : '📄');
+                    const size = e.is_dir ? '' : formatSize(e.size);
+                    li.innerHTML = `<span class="file-icon">${icon}</span><span class="file-name">${e.name}</span><span class="file-size">${size}</span>`;
+                    if (e.is_dir) li.onclick = () => browseFiles(d.path + '/' + e.name);
+                    list.appendChild(li);
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+            return (bytes/(1024*1024)).toFixed(1) + ' MB';
+        }
+
+        // Init
+        pollStats();
+        browseFiles('/root/projects');
+        setInterval(pollStats, 2000);
+    </script>
+</body>
+</html>
