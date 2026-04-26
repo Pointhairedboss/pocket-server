@@ -1,10 +1,15 @@
 # Pocket Server
 
-**A full-featured web application server running on a Google Pixel 9 Pro.**
+**An experimental self-hosted web platform running on a Google Pixel 9 Pro.**
 
-Your phone isn't just a client — it's a server. Pocket Server turns an Android phone into a legitimate development machine and application host, serving a real-time dashboard, GPU-accelerated graphics, compiled native code, and a Python sandbox — all from hardware that fits in your pocket.
+Your phone isn't just a client — it's a server. Pocket Server turns an Android phone into a pocket-sized personal cloud, development workstation, phone-native assistant, and app factory. It serves a real-time dashboard, browser terminal, Codex-powered app generation, Android/Termux integrations, GPU graphics, native ARM64 code, and Python experiments from hardware that fits in your pocket.
 
 This project was built live on a Pixel 9 Pro during a VS Code tunnel session, proving that a modern smartphone has more than enough power to host, build, and serve real applications.
+
+The project is intentionally experimental. Some features are stable demos, some
+are phone-API dependent, and some are active prototypes. See
+[Publication Cleanup Roadmap](docs/publication-cleanup-roadmap.md) for the plan
+to tidy it up without breaking the fun parts.
 
 ---
 
@@ -24,6 +29,42 @@ Pocket Server is a Flask web application that showcases everything a phone-as-se
 | **QR MMS Share** | Builds a share-ready QR image with the raw URL rendered into the image and opens Android's share flow so it can be sent through Messages/MMS |
 | **Pocket Operator Chat** | A website chat page backed by the OpenAI Responses API so you can ask for coding and server help without opening Termux |
 | **Pocket Terminal** | Forwards a real persistent shell session from the proot environment into the website so you can drive the phone from the browser |
+| **Codex Studio** | Runs Codex as a persisted background task runner to generate and remix single-file web apps into a local preview library |
+
+---
+
+## Product Shape
+
+Pocket Server is easiest to understand as five connected areas:
+
+| Area | Purpose |
+|---|---|
+| **Dashboard** | Observe the phone as a server: live system stats, files, QR, benchmark |
+| **Pocket Terminal** | Control the proot Linux environment from the browser |
+| **Codex Studio** | Create and remix apps through background Codex tasks |
+| **Doris Intercom** | Explore phone-native assistant workflows: contacts, calls, SMS, TTS |
+| **Compute Demos** | Show off mobile CPU/GPU capability with fractals, raytracing, and benchmarks |
+
+The publication angle is not that this is a polished SaaS dashboard. It is that
+a phone can be a real server, development box, assistant, and app factory.
+
+## Current Status
+
+| Area | Status | Notes |
+|---|---|---|
+| Dashboard stats | Stable | Core Flask + psutil path |
+| Fractals/raytracer/benchmark | Stable demo | Browser/GPU and compiled binary dependent |
+| Python sandbox/file browser | Experimental | Useful, but security-sensitive |
+| Pocket Terminal | Experimental | PTY + WebSocket browser shell |
+| Codex Studio | Experimental | Requires the `codex` CLI |
+| Pocket Operator | Experimental | Requires `OPENAI_API_KEY` |
+| Doris Intercom | Experimental | Depends on Termux:API and Android permissions |
+| QR share | Experimental | Depends on Android share flow |
+
+Docs:
+
+- [Terminal App Generation](docs/terminal-app-generation.md)
+- [Publication Cleanup Roadmap](docs/publication-cleanup-roadmap.md)
 
 ---
 
