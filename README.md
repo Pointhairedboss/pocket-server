@@ -1,8 +1,22 @@
 # Pocket Server
 
-**An experimental self-hosted web platform running on a Google Pixel 9 Pro.**
+**An experimental attempt to turn an Android phone into a local AI-native productivity environment.**
 
-Your phone isn't just a client — it's a server. Pocket Server turns an Android phone into a pocket-sized personal cloud, development workstation, phone-native assistant, and app factory. It serves a real-time dashboard, browser terminal, Codex-powered app generation, Android/Termux integrations, GPU graphics, native ARM64 code, and Python experiments from hardware that fits in your pocket.
+Your phone isn't just a client — it's a computer you mostly rent back through
+carrier, cloud, and app-store layers. Pocket Server explores a different shape:
+hollow out as much of that telco/Google wedge as possible and expose the phone
+as a local, user-controlled productivity environment with embedded AI.
+
+The ambition is a low-friction "Linux for Android" experience behind an AI
+frontend: a browser-based workspace where an assistant understands the local
+context, has tools to operate the phone and Linux environment, and can make
+small applications to meet user needs on demand.
+
+Today, Pocket Server turns an Android phone into a pocket-sized personal cloud,
+development workstation, phone-native assistant, and app factory. It serves a
+real-time dashboard, browser terminal, Codex-powered app generation,
+Android/Termux integrations, GPU graphics, native ARM64 code, and Python
+experiments from hardware that fits in your pocket.
 
 This project was built live on a Pixel 9 Pro during a VS Code tunnel session, proving that a modern smartphone has more than enough power to host, build, and serve real applications.
 
@@ -10,6 +24,31 @@ The project is intentionally experimental. Some features are stable demos, some
 are phone-API dependent, and some are active prototypes. See
 [Publication Cleanup Roadmap](docs/publication-cleanup-roadmap.md) for the plan
 to tidy it up without breaking the fun parts.
+
+---
+
+## Long-Term Goal
+
+Pocket Server is trying to become a local-first AI operating layer for Android:
+
+- **Local productivity first**: use the phone's own CPU, GPU, storage, battery,
+  network, sensors, and Android APIs before reaching for cloud services.
+- **Linux without ceremony**: hide the rough edges of Termux/proot bootstrapping
+  behind a web UI that feels like an appliance once started.
+- **AI with operational context**: give the assistant access to the local repo,
+  shell, preview apps, phone APIs, and task history so it can do useful work,
+  not just answer questions.
+- **Application generation as a normal action**: let the user describe a need,
+  generate a small app, run it locally, remix it, and keep it in a personal app
+  library.
+- **Phone-native agency**: bridge into contacts, calls, SMS, TTS, sharing,
+  clipboard, camera, sensors, and notifications where Android permissions allow.
+- **Persistent appliance mode**: eventually solve startup, boot persistence,
+  permissions, and packaging so the environment survives reboots and feels like
+  a real local service.
+
+If those pieces come together, the phone stops being only a locked-down app
+launcher and becomes a personal AI workstation that happens to fit in a pocket.
 
 ---
 
@@ -35,18 +74,19 @@ Pocket Server is a Flask web application that showcases everything a phone-as-se
 
 ## Product Shape
 
-Pocket Server is easiest to understand as five connected areas:
+Pocket Server is easiest to understand as five connected layers:
 
-| Area | Purpose |
+| Layer | Purpose |
 |---|---|
-| **Dashboard** | Observe the phone as a server: live system stats, files, QR, benchmark |
-| **Pocket Terminal** | Control the proot Linux environment from the browser |
-| **Codex Studio** | Create and remix apps through background Codex tasks |
+| **Dashboard** | Observe the phone as a local server: live system stats, files, QR, benchmark |
+| **Pocket Terminal** | Operate the proot Linux environment from the browser |
+| **Codex Studio** | Use embedded AI to generate and remix local apps through background tasks |
 | **Doris Intercom** | Explore phone-native assistant workflows: contacts, calls, SMS, TTS |
-| **Compute Demos** | Show off mobile CPU/GPU capability with fractals, raytracing, and benchmarks |
+| **Compute Demos** | Prove the hardware is real with fractals, raytracing, and benchmarks |
 
 The publication angle is not that this is a polished SaaS dashboard. It is that
-a phone can be a real server, development box, assistant, and app factory.
+a phone can host a local AI productivity layer: server, development box,
+assistant, and app factory, all under the user's control.
 
 ## Current Status
 
