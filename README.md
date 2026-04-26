@@ -21,6 +21,9 @@ Pocket Server is a Flask web application that showcases everything a phone-as-se
 | **CPU Benchmark** | Prime sieve benchmark (500K range) to measure raw compute on the Tensor G4 |
 | **File Browser** | Navigate the phone's filesystem from the browser |
 | **QR Code Generator** | Generates a QR code linking to the server for quick access from other devices |
+| **QR MMS Share** | Builds a share-ready QR image with the raw URL rendered into the image and opens Android's share flow so it can be sent through Messages/MMS |
+| **Pocket Operator Chat** | A website chat page backed by the OpenAI Responses API so you can ask for coding and server help without opening Termux |
+| **Pocket Terminal** | Forwards a real persistent shell session from the proot environment into the website so you can drive the phone from the browser |
 
 ---
 
@@ -206,7 +209,35 @@ pocket-server/
 | `/api/files?path=` | GET | Browse filesystem |
 | `/api/raytracer` | GET | Run raytracer, return PNG as base64 |
 | `/api/qr` | GET | Generate QR code for server URL |
+| `/api/qr/share` | POST | Build a QR+URL share image and open Android's share flow for MMS-style sending |
+| `/operator` | GET | Open the browser chat UI backed by the OpenAI API |
+| `/terminal` | GET | Open the browser terminal UI backed by a PTY shell session |
+| `/api/operator/chat` | POST | Send a chat message to the OpenAI Responses API |
+| `/api/terminal/session` | POST | Create or attach to the persistent terminal session |
+| `/api/terminal/output` | GET | Poll terminal output from the PTY session |
+| `/api/terminal/input` | POST | Send keyboard input to the PTY session |
+| `/api/terminal/resize` | POST | Resize the PTY from browser dimensions |
+| `/api/terminal/control` | POST | Send control actions like interrupt, clear, or launch Codex |
+| `/api/codex/tasks` | GET/POST | List or start persisted background Codex tasks |
+| `/api/codex/tasks/<task_id>` | GET | Poll Codex task status, output tail, errors, and artifacts |
+| `/api/codex/app-generator` | POST | Generate a saved single-file preview app from a plain-language request |
+| `/api/codex/app-remix` | POST | Remix a selected saved preview app through a background Codex task |
+| `/api/preview-apps` | GET/POST | List or save Pocket Terminal preview apps |
+| `/api/preview-apps/<app_id>` | GET/PATCH/DELETE | Load, rename, or delete a saved preview app |
+| `/preview-apps/<app_id>` | GET | Serve a saved preview app as HTML |
 | `/api/benchmark` | POST | Run CPU prime sieve benchmark |
+
+### Pocket Operator Setup
+
+Set an OpenAI API key in the server environment before starting Flask:
+
+```bash
+export OPENAI_API_KEY="your_api_key_here"
+export POCKET_CHAT_MODEL="gpt-5"   # optional
+python3 app.py
+```
+
+Without `OPENAI_API_KEY`, the `/operator` page loads but chat requests are disabled.
 
 ---
 

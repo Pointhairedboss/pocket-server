@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.log
+terminal-capture.log
+
+# Runtime device snapshots
+cell.json
+telephony.json
+wifi.json
+
+# Generated preview apps and Codex task records.
+# Move selected examples out of this directory if they should be tracked.
+preview-library/

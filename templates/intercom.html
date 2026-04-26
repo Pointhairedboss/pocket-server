@@ -492,6 +492,35 @@
             transition: transform 0.2s;
         }
         .incoming-actions button:hover { transform: scale(1.1); }
+
+        /* Take message input in overlay */
+        .take-msg-area {
+            margin-top: 16px;
+            display: none;
+        }
+        .take-msg-area.visible { display: block; }
+        .take-msg-area textarea {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--card-border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 0.95em;
+            resize: vertical;
+            min-height: 60px;
+            box-sizing: border-box;
+        }
+        .take-msg-area button {
+            margin-top: 8px;
+            padding: 8px 20px;
+            border-radius: 8px;
+            border: none;
+            background: var(--accent);
+            color: #000;
+            font-size: 0.95em;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
@@ -550,7 +579,7 @@
                         <button class="cmd-btn" onclick="quickCmd('hold all calls')">🔇 Hold All</button>
                         <button class="cmd-btn" onclick="quickCmd('resume calls')">🔔 Resume</button>
                         <button class="cmd-btn" onclick="quickCmd('hang up')">📵 Hang Up</button>
-                        <button class="cmd-btn" onclick="simulateInbound()">📞 Sim Inbound</button>
+                        <button class="cmd-btn" id="incomingBtn" style="background:var(--green); color:#000; font-weight:600;" onclick="handleIncomingCall()">📞 Incoming Call</button>
                     </div>
                 </div>
             </div>
@@ -611,7 +640,12 @@
             <div class="incoming-detail" id="incomingDetail">Incoming call</div>
             <div class="incoming-actions">
                 <button style="background:var(--red); color:white;" onclick="rejectInbound()">✕</button>
+                <button style="background:var(--amber); color:#000;" onclick="showTakeMessage()" title="Take Message">💬</button>
                 <button style="background:var(--green); color:#000;" onclick="acceptInbound()">✓</button>
+            </div>
+            <div class="take-msg-area" id="takeMsgArea">
+                <textarea id="takeMsgText" placeholder="Type the caller's message..."></textarea>
+                <button onclick="submitMessage()">Save Message</button>
             </div>
         </div>
     </div>
@@ -781,15 +815,82 @@
         el.style.display = 'block';
     }
 
-    // --- Simulate Inbound Call ---
+    // --- Incoming Call Flow ---
+
+    // Handle incoming call button — reads the latest call from the phone's call log
+    async function handleIncomingCall() {
+        try {
+            const resp = await fetch('/api/intercom/call-log/latest');
+            const data = await resp.json();
+            const call = data.call;
+            if (!call) {
+                showDorisResponse('No recent calls found in the call log, sir.');
+                return;
+            }
+            // Register it as an inbound call in Doris
+            const resp2 = await fetch('/api/intercom/inbound', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({name: call.name, number: call.number})
+            });
+            const result = await resp2.json();
+            window._inboundCallId = result.data?.call?.id || '';
+            document.getElementById('incomingName').textContent = call.name || call.number || 'Unknown';
+            const co = call.company || '';
+            const typeLabel = call.type === 'missed' ? 'Missed Call' : 'Incoming Call';
+            document.getElementById('incomingDetail').textContent =
+                (co ? co + ' — ' : '') + typeLabel + (call.duration !== '00:00' ? ` (${call.duration})` : '');
+            document.getElementById('takeMsgArea').classList.remove('visible');
+            document.getElementById('takeMsgText').value = '';
+            document.getElementById('incomingOverlay').classList.add('visible');
+            dorisSpeak(result.speech);
+            loadState();
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    // Auto-detect new incoming/missed calls by polling the call log
+    async function pollCallLog() {
+        try {
+            const resp = await fetch('/api/intercom/call-log/poll');
+            const data = await resp.json();
+            if (data.events && data.events.length > 0) {
+                // Show the most recent new call
+                const ev = data.events[0];
+                // Auto-register inbound
+                const resp2 = await fetch('/api/intercom/inbound', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({name: ev.name, number: ev.number})
+                });
+                const result = await resp2.json();
+                window._inboundCallId = result.data?.call?.id || '';
+                document.getElementById('incomingName').textContent = ev.name || ev.number || 'Unknown';
+                const co = ev.company || '';
+                const typeLabel = ev.type === 'missed' ? 'Missed Call' : 'Incoming Call';
+                document.getElementById('incomingDetail').textContent =
+                    (co ? co + ' — ' : '') + typeLabel;
+                document.getElementById('takeMsgArea').classList.remove('visible');
+                document.getElementById('takeMsgText').value = '';
+                document.getElementById('incomingOverlay').classList.add('visible');
+                dorisSpeak(result.speech);
+                loadState();
+            }
+        } catch (err) {}
+    }
+
+    // Simulate inbound (kept for testing)
     async function simulateInbound() {
         try {
             const resp = await fetch('/api/intercom/simulate-inbound', {method: 'POST'});
             const data = await resp.json();
-            // Show incoming call overlay
+            window._inboundCallId = data.data?.call?.id || '';
             document.getElementById('incomingName').textContent = data.data?.call?.contact?.name || 'Unknown';
             const co = data.data?.call?.contact?.company || '';
             document.getElementById('incomingDetail').textContent = co ? `${co} — Incoming Call` : 'Incoming Call';
+            document.getElementById('takeMsgArea').classList.remove('visible');
+            document.getElementById('takeMsgText').value = '';
             document.getElementById('incomingOverlay').classList.add('visible');
             dorisSpeak(data.speech);
             loadState();
@@ -806,6 +907,32 @@
     function rejectInbound() {
         document.getElementById('incomingOverlay').classList.remove('visible');
         quickCmd('hang up');
+    }
+
+    // Take Message
+    function showTakeMessage() {
+        document.getElementById('takeMsgArea').classList.add('visible');
+        document.getElementById('takeMsgText').focus();
+    }
+
+    async function submitMessage() {
+        const text = document.getElementById('takeMsgText').value.trim();
+        if (!text) return;
+        const callId = window._inboundCallId || '';
+        try {
+            const resp = await fetch('/api/intercom/message', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({call_id: callId, message: text})
+            });
+            const data = await resp.json();
+            document.getElementById('incomingOverlay').classList.remove('visible');
+            showDorisResponse(data.speech || 'Message recorded.');
+            dorisSpeak(data.speech);
+            loadState();
+        } catch (err) {
+            console.error(err);
+        }
     }
 
     // --- State Polling ---
@@ -944,6 +1071,9 @@
             } catch(e) {}
         }
     };
+
+    // Poll call log every 8 seconds to auto-detect incoming/missed calls
+    setInterval(pollCallLog, 8000);
     </script>
 </body>
 </html>

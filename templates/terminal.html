@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pocket Terminal | Pocket Server</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+    <style>
+        :root {
+            --bg: #05070b;
+            --panel: #0d1117;
+            --border: #1f2a37;
+            --text: #d7e0ea;
+            --text-dim: #93a4b5;
+            --accent: #42d392;
+            --accent2: #58a6ff;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at top right, rgba(88, 166, 255, 0.12), transparent 28%),
+                radial-gradient(circle at bottom left, rgba(66, 211, 146, 0.08), transparent 24%),
+                var(--bg);
+            color: var(--text);
+            font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+        .wrap {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 18px;
+        }
+        .title h1 {
+            font-size: 2rem;
+            margin-bottom: 8px;
+        }
+        .title p {
+            color: var(--text-dim);
+            max-width: 760px;
+            line-height: 1.5;
+        }
+        .back {
+            color: var(--accent2);
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .toolbar {
+            background: rgba(13, 17, 23, 0.92);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+        .app-request {
+            background: rgba(13, 17, 23, 0.92);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 12px;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 10px;
+            align-items: end;
+            margin-bottom: 14px;
+        }
+        .app-request-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 0;
+        }
+        .app-request-label {
+            font-size: 0.84rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+        }
+        .app-request-note {
+            color: var(--text-dim);
+            font-size: 0.88rem;
+            line-height: 1.4;
+        }
+        #app-request-input {
+            width: 100%;
+            min-height: 84px;
+            resize: vertical;
+            border: 1px solid var(--border);
+            background: #0b1016;
+            color: var(--text);
+            padding: 12px 14px;
+            border-radius: 12px;
+            font: inherit;
+            line-height: 1.45;
+        }
+        #app-request-input::placeholder {
+            color: #6f8092;
+        }
+        .app-request-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: stretch;
+        }
+        .status {
+            margin-left: auto;
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+        button {
+            border: 1px solid var(--border);
+            background: #11161d;
+            color: var(--text);
+            padding: 10px 14px;
+            border-radius: 12px;
+            cursor: pointer;
+            font: inherit;
+            font-weight: 600;
+        }
+        button.primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: #041018;
+            border: none;
+        }
+        .terminal-shell {
+            background: rgba(13, 17, 23, 0.96);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+        }
+        .workspace {
+            display: grid;
+            grid-template-columns: minmax(0, 1.3fr) minmax(340px, 0.9fr);
+            gap: 14px;
+            align-items: stretch;
+        }
+        .preview-shell {
+            background: rgba(13, 17, 23, 0.96);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+            display: flex;
+            flex-direction: column;
+            min-height: 72vh;
+        }
+        .preview-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+        .preview-meta {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .preview-title {
+            color: var(--text);
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .preview-badge {
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            border: 1px solid var(--border);
+            color: var(--accent);
+        }
+        .preview-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .preview-body {
+            flex: 1 1 auto;
+            position: relative;
+            background: #fff;
+        }
+        .preview-empty {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            color: var(--text-dim);
+            background: linear-gradient(180deg, rgba(13,17,23,0.98), rgba(13,17,23,0.92));
+        }
+        .preview-frame {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: none;
+            background: #fff;
+        }
+        .library {
+            border-top: 1px solid var(--border);
+            background: rgba(8, 12, 18, 0.96);
+            max-height: 260px;
+            display: flex;
+            flex-direction: column;
+        }
+        .library-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            color: var(--text-dim);
+            font-size: 0.88rem;
+        }
+        .library-list {
+            overflow: auto;
+            padding: 0 10px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .library-item {
+            border: 1px solid var(--border);
+            background: #10161d;
+            color: var(--text);
+            border-radius: 12px;
+            padding: 10px 12px;
+            text-align: left;
+        }
+        .library-item.active {
+            border-color: var(--accent2);
+            box-shadow: inset 0 0 0 1px rgba(88, 166, 255, 0.35);
+        }
+        .library-item-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        .library-item-meta {
+            color: var(--text-dim);
+            font-size: 0.8rem;
+        }
+        .library-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .library-item-row {
+            display: flex;
+            align-items: start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .library-item-tools {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .library-tool {
+            padding: 6px 8px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+        }
+        .library-empty {
+            color: var(--text-dim);
+            padding: 12px;
+            font-size: 0.88rem;
+        }
+        .terminal-top {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #2d3748;
+        }
+        .dot.red { background: #ff5f56; }
+        .dot.yellow { background: #ffbd2e; }
+        .dot.green { background: #27c93f; }
+        #terminal {
+            height: 70vh;
+            padding: 8px;
+        }
+        .footer-note {
+            margin-top: 12px;
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+        @media (max-width: 700px) {
+            .header { flex-direction: column; }
+            .status { width: 100%; margin-left: 0; }
+            .app-request { grid-template-columns: 1fr; }
+            #terminal { height: 62vh; }
+            .workspace { grid-template-columns: 1fr; }
+            .preview-shell { min-height: 50vh; }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="header">
+            <div class="title">
+                <h1>Pocket Terminal</h1>
+                <p>
+                    Real shell session from the proot environment, rendered through xterm.js and streamed over WebSocket.
+                    This is the forwarded terminal path intended for running interactive tools like Codex.
+                </p>
+            </div>
+            <a class="back" href="/">Back to dashboard</a>
+        </div>
+
+        <div class="toolbar">
+            <button class="primary" id="codex-btn" type="button">Launch Codex</button>
+            <button id="preview-prompt-btn" type="button">Ask For Preview</button>
+            <button id="interrupt-btn" type="button">Ctrl+C</button>
+            <button id="clear-btn" type="button">Clear</button>
+            <button id="reconnect-btn" type="button">Fresh Shell</button>
+            <div class="status" id="status">Connecting...</div>
+        </div>
+
+        <div class="app-request">
+            <div class="app-request-copy">
+                <div class="app-request-label">App Request</div>
+                <textarea id="app-request-input" placeholder="Type what you want to build, for example: a stopwatch with lap times and a dark scoreboard theme"></textarea>
+                <div class="app-request-note">
+                    Type the app you want. The page will wrap it in the Pocket Terminal preview protocol and submit it to Codex for you.
+                </div>
+            </div>
+            <div class="app-request-actions">
+                <button class="primary" id="generate-app-btn" type="button">Generate App</button>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <div class="terminal-shell">
+                <div class="terminal-top">
+                    <span class="dot red"></span>
+                    <span class="dot yellow"></span>
+                    <span class="dot green"></span>
+                    <span>proot shell</span>
+                </div>
+                <div id="terminal"></div>
+            </div>
+
+            <div class="preview-shell">
+                <div class="preview-top">
+                    <div class="preview-meta">
+                        <span class="preview-title" id="preview-title">App Preview</span>
+                        <span class="preview-badge" id="preview-badge">idle</span>
+                    </div>
+                    <div class="preview-actions">
+                        <button id="open-preview-btn" type="button">Open Tab</button>
+                        <button id="download-preview-btn" type="button">Download</button>
+                        <button id="cancel-preview-btn" type="button">Cancel Stream</button>
+                        <button id="clear-preview-btn" type="button">Clear Preview</button>
+                    </div>
+                </div>
+                <div class="preview-body">
+                    <div class="preview-empty" id="preview-empty">
+                        <div>
+                            <div style="font-size:1rem; color:var(--text); margin-bottom:8px;">No embedded app yet</div>
+                            <div>When Codex emits a preview block, the single-page app will render here in a sandboxed iframe.</div>
+                        </div>
+                    </div>
+                    <iframe class="preview-frame" id="preview-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe>
+                </div>
+                <div class="library">
+                    <div class="library-header">
+                        <span>Saved Apps</span>
+                        <div class="library-actions">
+                            <button id="refresh-library-btn" type="button">Refresh</button>
+                            <button id="send-library-prompt-btn" type="button">Remix Selected</button>
+                        </div>
+                    </div>
+                    <div class="library-list" id="library-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer-note">
+            Tap the terminal area to focus it. The phone keyboard should come from xterm's hidden textarea, and Codex should now render as a real TUI instead of escaped text.
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+    <script>
+        const statusEl = document.getElementById('status');
+        const term = new Terminal({
+            cursorBlink: true,
+            fontFamily: '"JetBrains Mono", "Fira Code", monospace',
+            fontSize: 14,
+            theme: {
+                background: '#0d1117',
+                foreground: '#d7e0ea',
+                cursor: '#42d392',
+                selectionBackground: 'rgba(88, 166, 255, 0.35)'
+            },
+            allowTransparency: false,
+            convertEol: false,
+            scrollback: 5000
+        });
+        const fitAddon = new FitAddon.FitAddon();
+        term.loadAddon(fitAddon);
+        term.open(document.getElementById('terminal'));
+
+        let sessionId = null;
+        let socket = null;
+        let previewBuffer = '';
+        let previewState = null;
+        let latestPreviewHtml = '';
+        let latestPreviewMeta = null;
+        let selectedLibraryAppId = null;
+        let previewTimeoutHandle = null;
+        let activeGeneratorJobId = null;
+        let generatorPollHandle = null;
+        const PREVIEW_BEGIN = '<<<POCKET_APP_BEGIN>>>';
+        const PREVIEW_END = '<<<POCKET_APP_END>>>';
+        const PREVIEW_TIMEOUT_MS = 15000;
+
+        function wsUrl(sessionId) {
+            const proto = window.location.protocol === 'https:' ? 'wss' : 'ws';
+            return `${proto}://${window.location.host}/ws/terminal?session_id=${encodeURIComponent(sessionId)}`;
+        }
+
+        async function api(path, options = {}) {
+            const res = await fetch(path, options);
+            const data = await res.json();
+            if (!res.ok || data.success === false) {
+                throw new Error(data.error || 'Request failed');
+            }
+            return data;
+        }
+
+        function setStatus(text) {
+            statusEl.textContent = text;
+        }
+
+        function stripAnsi(text) {
+            return text
+                .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
+                .replace(/\x1b\][^\x07]*(\x07|\x1b\\)/g, '')
+                .replace(/\x1b[P^_].*?(\x1b\\)/g, '')
+                .replace(/\x1b[@-_]/g, '')
+                .replace(/\r(?!\n)/g, '');
+        }
+
+        function buildPreviewPrompt(requestText) {
+            return `Create this app: ${requestText}
+
+Return exactly one Pocket Terminal app preview block.
+
+Start with the line <<<POCKET_APP_BEGIN>>>.
+The first line after the begin marker must be a single-line JSON object containing at least title.
+After that, emit the complete self-contained HTML document with inline CSS and inline JavaScript.
+The HTML must start with <!doctype html> or <html.
+End with the line <<<POCKET_APP_END>>>.
+Do not start the preview block until you are fully ready to send the complete final HTML in one uninterrupted response.
+Return exactly one preview block and no explanation before or after it.
+Do not emit placeholder titles or placeholder HTML.`;
+        }
+
+        function setPreviewStatus(title, badge, html = '') {
+            document.getElementById('preview-title').textContent = title || 'App Preview';
+            document.getElementById('preview-badge').textContent = badge || 'idle';
+            const frame = document.getElementById('preview-frame');
+            const empty = document.getElementById('preview-empty');
+            if (html) {
+                latestPreviewHtml = html;
+                frame.srcdoc = html;
+                frame.style.display = 'block';
+                empty.style.display = 'none';
+            } else {
+                latestPreviewHtml = '';
+                latestPreviewMeta = null;
+                frame.removeAttribute('srcdoc');
+                frame.style.display = 'none';
+                empty.style.display = 'flex';
+            }
+        }
+
+        function clearPreviewTimeout() {
+            if (previewTimeoutHandle) {
+                window.clearTimeout(previewTimeoutHandle);
+                previewTimeoutHandle = null;
+            }
+        }
+
+        function armPreviewTimeout() {
+            clearPreviewTimeout();
+            previewTimeoutHandle = window.setTimeout(() => {
+                if (!previewState) return;
+                previewState = null;
+                previewBuffer = '';
+                setPreviewStatus('Preview timed out', 'timeout');
+            }, PREVIEW_TIMEOUT_MS);
+        }
+
+        function cancelPreviewStream() {
+            clearPreviewTimeout();
+            previewState = null;
+            previewBuffer = '';
+            if (!latestPreviewHtml) {
+                setPreviewStatus('App Preview', 'idle');
+            } else {
+                document.getElementById('preview-badge').textContent = 'cancelled';
+            }
+        }
+
+        function setGeneratorBusy(busy) {
+            const button = document.getElementById('generate-app-btn');
+            const input = document.getElementById('app-request-input');
+            button.disabled = busy;
+            input.disabled = busy;
+            button.textContent = busy ? 'Generating…' : 'Generate App';
+        }
+
+        function stopGeneratorPolling() {
+            if (generatorPollHandle) {
+                window.clearTimeout(generatorPollHandle);
+                generatorPollHandle = null;
+            }
+        }
+
+        async function pollGeneratorJob(jobId) {
+            try {
+                const data = await api(`/api/codex/tasks/${encodeURIComponent(jobId)}`);
+                const job = data.task || data.job;
+                activeGeneratorJobId = job.id;
+                if (job.status === 'queued' || job.status === 'running') {
+                    setStatus('Generating app in background…');
+                    setPreviewStatus('Generating app', job.status);
+                    stopGeneratorPolling();
+                    generatorPollHandle = window.setTimeout(() => pollGeneratorJob(jobId), 1200);
+                    return;
+                }
+
+                stopGeneratorPolling();
+                activeGeneratorJobId = null;
+                setGeneratorBusy(false);
+                if (job.status === 'completed' && job.app) {
+                    selectedLibraryAppId = job.app.id;
+                    latestPreviewMeta = job.app;
+                    setPreviewStatus(job.app.title, 'generated', job.app.html);
+                    await loadLibrary();
+                    setStatus('App generated');
+                    return;
+                }
+
+                const errorText = job.error || 'App generation failed.';
+                setPreviewStatus('Generation failed', 'error');
+                setStatus(errorText);
+                console.error('App generation failed', job.output_tail || errorText);
+            } catch (err) {
+                stopGeneratorPolling();
+                activeGeneratorJobId = null;
+                setGeneratorBusy(false);
+                setPreviewStatus('Generation failed', 'error');
+                setStatus(err.message);
+            }
+        }
+
+        async function startBackgroundAppGeneration(requestText) {
+            stopGeneratorPolling();
+            setGeneratorBusy(true);
+            setStatus('Submitting app request…');
+            setPreviewStatus('Generating app', 'queued');
+            const data = await api('/api/codex/app-generator', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({request: requestText})
+            });
+            activeGeneratorJobId = (data.task || data.job).id;
+            await pollGeneratorJob(activeGeneratorJobId);
+        }
+
+        async function startBackgroundAppRemix(appId, requestText) {
+            stopGeneratorPolling();
+            setGeneratorBusy(true);
+            setStatus('Submitting remix request...');
+            setPreviewStatus('Remixing app', 'queued');
+            const data = await api('/api/codex/app-remix', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({app_id: appId, request: requestText})
+            });
+            activeGeneratorJobId = (data.task || data.job).id;
+            await pollGeneratorJob(activeGeneratorJobId);
+        }
+
+        function formatDate(iso) {
+            if (!iso) return '';
+            const date = new Date(iso);
+            return isNaN(date.getTime()) ? iso : date.toLocaleString();
+        }
+
+        function renderLibrary(apps) {
+            const list = document.getElementById('library-list');
+            list.innerHTML = '';
+            if (!apps.length) {
+                const empty = document.createElement('div');
+                empty.className = 'library-empty';
+                empty.textContent = 'Saved previews will appear here.';
+                list.appendChild(empty);
+                return;
+            }
+
+            for (const app of apps) {
+                const item = document.createElement('div');
+                item.className = 'library-item' + (app.id === selectedLibraryAppId ? ' active' : '');
+                item.innerHTML = `
+                    <div class="library-item-row">
+                        <div style="min-width:0; flex:1;">
+                            <div class="library-item-title">${app.title}</div>
+                            <div class="library-item-meta">Updated ${formatDate(app.updated_at)}</div>
+                        </div>
+                        <div class="library-item-tools">
+                            <button class="library-tool" data-action="open" data-id="${app.id}" type="button">Open</button>
+                            <button class="library-tool" data-action="rename" data-id="${app.id}" type="button">Rename</button>
+                            <button class="library-tool" data-action="delete" data-id="${app.id}" type="button">Delete</button>
+                        </div>
+                    </div>
+                `;
+                item.addEventListener('click', async (event) => {
+                    const tool = event.target.closest('[data-action]');
+                    if (tool) {
+                        const action = tool.getAttribute('data-action');
+                        const id = tool.getAttribute('data-id');
+                        if (action === 'open') {
+                            window.open(`/preview-apps/${encodeURIComponent(id)}`, '_blank', 'noopener,noreferrer');
+                        } else if (action === 'rename') {
+                            await renameSavedApp(id);
+                        } else if (action === 'delete') {
+                            await deleteSavedApp(id);
+                        }
+                        return;
+                    }
+                    selectedLibraryAppId = app.id;
+                    await loadSavedApp(app.id);
+                    await loadLibrary();
+                });
+                list.appendChild(item);
+            }
+        }
+
+        async function loadLibrary() {
+            try {
+                const data = await api('/api/preview-apps');
+                renderLibrary(data.apps || []);
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function saveCurrentPreview(title, html) {
+            const data = await api('/api/preview-apps', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({title, html})
+            });
+            selectedLibraryAppId = data.app.id;
+            latestPreviewMeta = data.app;
+            await loadLibrary();
+        }
+
+        async function loadSavedApp(appId) {
+            const data = await api(`/api/preview-apps/${encodeURIComponent(appId)}`);
+            const app = data.app;
+            selectedLibraryAppId = app.id;
+            latestPreviewMeta = app;
+            setPreviewStatus(app.title, 'library', app.html);
+        }
+
+        async function renameSavedApp(appId) {
+            const current = await api(`/api/preview-apps/${encodeURIComponent(appId)}`);
+            const nextTitle = window.prompt('Rename app', current.app.title);
+            if (!nextTitle || !nextTitle.trim()) return;
+            const updated = await api(`/api/preview-apps/${encodeURIComponent(appId)}`, {
+                method: 'PATCH',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({title: nextTitle.trim()})
+            });
+            if (selectedLibraryAppId === appId) {
+                latestPreviewMeta = updated.app;
+                document.getElementById('preview-title').textContent = updated.app.title;
+            }
+            await loadLibrary();
+        }
+
+        async function deleteSavedApp(appId) {
+            const current = await api(`/api/preview-apps/${encodeURIComponent(appId)}`);
+            const confirmed = window.confirm(`Delete "${current.app.title}" from the preview library?`);
+            if (!confirmed) return;
+            await api(`/api/preview-apps/${encodeURIComponent(appId)}`, {method: 'DELETE'});
+            if (selectedLibraryAppId === appId) {
+                selectedLibraryAppId = null;
+                setPreviewStatus('App Preview', 'idle');
+            }
+            await loadLibrary();
+        }
+
+        function tryRenderPreview(payload) {
+            try {
+                const normalized = payload.trimStart();
+                if (normalized.startsWith('{')) {
+                    const possibleJson = normalized.includes('\n')
+                        ? normalized.slice(0, normalized.indexOf('\n')).trim()
+                        : normalized;
+                    try {
+                        const metaOnly = JSON.parse(possibleJson);
+                        if (metaOnly && (metaOnly.html_base64 || metaOnly.html)) {
+                            const title = String(metaOnly.title || '').trim();
+                            const html = metaOnly.html_base64
+                                ? decodeBase64Utf8(metaOnly.html_base64)
+                                : String(metaOnly.html || '').trim();
+                            return renderParsedPreview(title, html);
+                        }
+                    } catch (_) {}
+                }
+                const firstNewline = normalized.indexOf('\n');
+                if (firstNewline === -1) {
+                    throw new Error('Preview payload is missing HTML.');
+                }
+                const headerLine = normalized.slice(0, firstNewline).trim();
+                const meta = JSON.parse(headerLine);
+                const title = String(meta?.title || '').trim();
+                const html = normalized.slice(firstNewline + 1).trim();
+                return renderParsedPreview(title, html);
+            } catch (err) {
+                console.error('Preview parse failed', err);
+                setPreviewStatus(`Preview parse error: ${err.message}`, 'error');
+                return false;
+            }
+        }
+
+        function decodeBase64Utf8(value) {
+            const binary = atob(String(value || '').replace(/\s+/g, ''));
+            const bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+            return new TextDecoder().decode(bytes).trim();
+        }
+
+        function renderParsedPreview(title, html) {
+            if (!title) {
+                throw new Error('Preview title is required.');
+            }
+            if (!html) {
+                throw new Error('Preview HTML is required.');
+            }
+            if (/^(short app title|app title|real app title)$/i.test(title) || html.includes('<html>...</html>')) {
+                throw new Error('Ignored placeholder preview payload.');
+            }
+            if (!/^<!doctype html>/i.test(html) && !/^<html[\s>]/i.test(html)) {
+                throw new Error('Preview HTML must start with <!doctype html> or <html>.');
+            }
+            setPreviewStatus(title, 'live', html);
+            saveCurrentPreview(title, html).catch((err) => {
+                console.error(err);
+                setPreviewStatus(title, 'save error', html);
+            });
+            return true;
+        }
+
+        function consumeOutput(data) {
+            const cleanData = stripAnsi(data);
+            if (!previewState && !previewBuffer && !cleanData.includes(PREVIEW_BEGIN)) {
+                term.write(data);
+                return;
+            }
+
+            previewBuffer += cleanData;
+            while (previewBuffer.length) {
+                if (!previewState) {
+                    const beginIndex = previewBuffer.indexOf(PREVIEW_BEGIN);
+                    if (beginIndex === -1) {
+                        term.write(previewBuffer);
+                        previewBuffer = '';
+                        return;
+                    }
+                    if (beginIndex > 0) {
+                        term.write(previewBuffer.slice(0, beginIndex));
+                    }
+                    previewBuffer = previewBuffer.slice(beginIndex + PREVIEW_BEGIN.length);
+                    previewState = {payload: ''};
+                    setPreviewStatus('Receiving preview', 'streaming');
+                    armPreviewTimeout();
+                }
+
+                const endIndex = previewBuffer.indexOf(PREVIEW_END);
+                if (endIndex === -1) {
+                    previewState.payload += previewBuffer;
+                    previewBuffer = '';
+                    armPreviewTimeout();
+                    return;
+                }
+
+                previewState.payload += previewBuffer.slice(0, endIndex);
+                clearPreviewTimeout();
+                tryRenderPreview(previewState.payload.trimStart());
+                previewBuffer = previewBuffer.slice(endIndex + PREVIEW_END.length);
+                previewState = null;
+            }
+        }
+
+        function attachSocket() {
+            if (socket) {
+                try { socket.close(); } catch (_) {}
+            }
+
+            socket = new WebSocket(wsUrl(sessionId));
+            socket.addEventListener('open', () => {
+                setStatus('Connected');
+                fitAddon.fit();
+                sendResize();
+                term.focus();
+            });
+            socket.addEventListener('message', (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    if (msg.type === 'output') {
+                        consumeOutput(msg.data);
+                    } else if (msg.type === 'status' && msg.status === 'closed') {
+                        setStatus('Shell exited');
+                    } else if (msg.type === 'error') {
+                        setStatus(msg.error);
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            });
+            socket.addEventListener('close', () => {
+                setStatus('Disconnected');
+            });
+            socket.addEventListener('error', () => {
+                setStatus('WebSocket error');
+            });
+        }
+
+        function socketSend(payload) {
+            if (!socket || socket.readyState !== WebSocket.OPEN) return;
+            socket.send(JSON.stringify(payload));
+        }
+
+        function sendTextToTerminal(text, submit = false) {
+            socketSend({type: 'input', data: submit ? `${text}\n` : text});
+            term.focus();
+        }
+
+        function sendResize() {
+            fitAddon.fit();
+            socketSend({type: 'resize', cols: term.cols, rows: term.rows});
+        }
+
+        async function createSession(reset = false) {
+            if (socket) {
+                try { socket.close(); } catch (_) {}
+            }
+            term.reset();
+            previewBuffer = '';
+            previewState = null;
+            selectedLibraryAppId = null;
+            const data = await api('/api/terminal/session', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({reset})
+            });
+            sessionId = data.session_id;
+            attachSocket();
+            await loadLibrary();
+        }
+
+        term.onData((data) => {
+            socketSend({type: 'input', data});
+        });
+
+        term.onResize(({cols, rows}) => {
+            socketSend({type: 'resize', cols, rows});
+        });
+
+        window.addEventListener('resize', () => sendResize());
+
+        document.getElementById('interrupt-btn').addEventListener('click', () => {
+            socketSend({type: 'control', action: 'interrupt'});
+            term.focus();
+        });
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            socketSend({type: 'control', action: 'clear'});
+            term.focus();
+        });
+        document.getElementById('codex-btn').addEventListener('click', () => {
+            socketSend({type: 'control', action: 'codex'});
+            term.focus();
+        });
+        document.getElementById('preview-prompt-btn').addEventListener('click', () => {
+            const input = document.getElementById('app-request-input');
+            const requestText = input.value.trim() || 'a small single-file hello page';
+            sendTextToTerminal(buildPreviewPrompt(requestText), true);
+        });
+        document.getElementById('generate-app-btn').addEventListener('click', () => {
+            const input = document.getElementById('app-request-input');
+            const requestText = input.value.trim();
+            if (!requestText) {
+                setStatus('Type an app request first');
+                input.focus();
+                return;
+            }
+            startBackgroundAppGeneration(requestText).catch((err) => {
+                stopGeneratorPolling();
+                activeGeneratorJobId = null;
+                setGeneratorBusy(false);
+                setPreviewStatus('Generation failed', 'error');
+                setStatus(err.message);
+            });
+        });
+        document.getElementById('app-request-input').addEventListener('keydown', (event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                event.preventDefault();
+                document.getElementById('generate-app-btn').click();
+            }
+        });
+        document.getElementById('reconnect-btn').addEventListener('click', () => {
+            createSession(true).catch(err => setStatus(err.message));
+        });
+        document.getElementById('clear-preview-btn').addEventListener('click', () => {
+            cancelPreviewStream();
+            setPreviewStatus('App Preview', 'idle');
+            term.focus();
+        });
+        document.getElementById('cancel-preview-btn').addEventListener('click', () => {
+            cancelPreviewStream();
+            term.focus();
+        });
+        document.getElementById('download-preview-btn').addEventListener('click', () => {
+            if (!latestPreviewMeta?.id) return;
+            window.open(`/preview-apps/${encodeURIComponent(latestPreviewMeta.id)}/download`, '_blank', 'noopener,noreferrer');
+        });
+        document.getElementById('refresh-library-btn').addEventListener('click', () => {
+            loadLibrary().catch(err => setStatus(err.message));
+        });
+        document.getElementById('send-library-prompt-btn').addEventListener('click', async () => {
+            if (!selectedLibraryAppId) return;
+            const input = document.getElementById('app-request-input');
+            const requestText = input.value.trim();
+            if (!requestText) {
+                setStatus('Type a remix request first');
+                input.focus();
+                return;
+            }
+            startBackgroundAppRemix(selectedLibraryAppId, requestText).catch((err) => {
+                stopGeneratorPolling();
+                activeGeneratorJobId = null;
+                setGeneratorBusy(false);
+                setPreviewStatus('Remix failed', 'error');
+                setStatus(err.message);
+            });
+        });
+        document.getElementById('open-preview-btn').addEventListener('click', () => {
+            if (!latestPreviewMeta?.id) return;
+            window.open(`/preview-apps/${encodeURIComponent(latestPreviewMeta.id)}`, '_blank', 'noopener,noreferrer');
+        });
+
+        createSession(true).catch(err => setStatus(err.message));
+    </script>
+</body>
+</html>

@@ -252,6 +252,25 @@
             color: #fff;
         }
         .btn-accent:hover { box-shadow: 0 4px 20px rgba(255,107,157,0.4); }
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .input {
+            width: 100%;
+            padding: 10px 12px;
+            background: var(--bg);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 0.95em;
+            outline: none;
+            transition: border-color 0.3s ease;
+        }
+        .input:focus { border-color: var(--accent); }
 
         .output-box {
             background: var(--bg);
@@ -544,6 +563,45 @@ print(f"On a phone! 📱")</textarea>
                     🎙️ Open Intercom
                 </a>
             </div>
+
+            <!-- QR Share -->
+            <div class="card">
+                <div class="card-title"><span class="icon">📲</span> Share Access</div>
+                <p style="color: var(--text-dim); font-size: 0.85em; margin-bottom: 12px;">
+                    Build a QR image with the server URL embedded and open Android's share flow for Messages/MMS.
+                </p>
+                <input
+                    class="input"
+                    id="qr-share-number"
+                    placeholder="Optional SMS number for plain-text URL copy"
+                    style="margin-bottom: 12px;"
+                />
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn btn-accent" onclick="shareQr()" id="qr-share-btn">📲 Share QR</button>
+                    <a href="/api/qr" class="btn btn-secondary" style="text-decoration: none; display: inline-block;">🧾 View QR</a>
+                </div>
+                <div class="output-box" id="qr-share-output" style="display:none;"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><span class="icon">💬</span> Pocket Operator</div>
+                <p style="color: var(--text-dim); font-size: 0.85em; margin-bottom: 16px;">
+                    Chat with an OpenAI-backed assistant directly from the website for coding help, server questions, and next-step guidance.
+                </p>
+                <a href="/operator" class="btn btn-primary" style="text-decoration: none; display: inline-block;">
+                    💬 Open Chat
+                </a>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><span class="icon">⌨️</span> Pocket Terminal</div>
+                <p style="color: var(--text-dim); font-size: 0.85em; margin-bottom: 16px;">
+                    Forward the real proot shell into the website and drive the environment directly from the browser.
+                </p>
+                <a href="/terminal" class="btn btn-primary" style="text-decoration: none; display: inline-block;">
+                    ⌨️ Open Terminal
+                </a>
+            </div>
         </div>
 
         <!-- Benchmark + File Browser -->
@@ -787,6 +845,50 @@ print(f"Now try /fractals for GPU-accelerated version at 60fps! 🌀")`
             } finally {
                 btn.disabled = false;
                 btn.textContent = '🚀 Run Benchmark';
+            }
+        }
+
+        async function shareQr() {
+            const btn = document.getElementById('qr-share-btn');
+            const output = document.getElementById('qr-share-output');
+            const number = document.getElementById('qr-share-number').value.trim();
+
+            btn.disabled = true;
+            btn.textContent = '⏳ Sharing...';
+            output.style.display = 'block';
+            output.className = 'output-box';
+            output.textContent = 'Preparing QR image and opening Android share flow...';
+
+            try {
+                const res = await fetch('/api/qr/share', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(number ? {number} : {})
+                });
+                const d = await res.json();
+
+                if (!res.ok || !d.success) {
+                    output.className = 'output-box error';
+                    output.textContent = d.share?.error || d.error || 'QR share failed.';
+                    return;
+                }
+
+                const lines = [
+                    'Android share flow opened for the QR image.',
+                    'URL: ' + d.url,
+                ];
+                if (number) {
+                    lines.push(d.sms?.success
+                        ? 'Plain-text URL also sent by SMS.'
+                        : 'SMS copy was not sent: ' + (d.sms?.error || 'unavailable'));
+                }
+                output.textContent = lines.join('\n');
+            } catch (e) {
+                output.className = 'output-box error';
+                output.textContent = 'Error: ' + e.message;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '📲 Share QR';
             }
         }
 
