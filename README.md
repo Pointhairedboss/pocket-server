@@ -43,6 +43,10 @@ Pocket Server is trying to become a local-first AI operating layer for Android:
   library.
 - **Phone-native agency**: bridge into contacts, calls, SMS, TTS, sharing,
   clipboard, camera, sensors, and notifications where Android permissions allow.
+- **A common phone-services bus**: expose SMS/MMS, dialer, contacts, clipboard,
+  notifications, files, scheduled jobs, and generated apps through local APIs so
+  small portable interfaces can cooperate without depending on carrier or vendor
+  app silos.
 - **Persistent appliance mode**: eventually solve startup, boot persistence,
   permissions, and packaging so the environment survives reboots and feels like
   a real local service.
